@@ -85,7 +85,18 @@ class ValidateInventory(unittest.TestCase):
         a = sample(); a.pop("outcome_reason")
         self.bad(a, "outcome_reason")
         a = sample(); a["outcome"] = "COMPLETO"; a["context"]["territories"] = None
-        self.bad(a, "territori non indicati")
+        self.bad(a, "non indicati")
+
+    def test_company_and_confidentiality_null_allowed(self):
+        a = sample(); a["context"]["company"] = None
+        i = asset(a, "IP-03"); i["confidentiality"] = None
+        self.assertEqual(validate(a), [])
+        a = sample(); a["context"]["company"] = ""
+        self.bad(a, "context.company")
+
+    def test_null_confidentiality_incompatible_with_verified(self):
+        a = sample(); asset(a, "IP-01")["confidentiality"] = None
+        self.bad(a, "null incompatibile")
 
     def test_territories_null_allowed(self):
         a = sample(); a["context"]["territories"] = None
