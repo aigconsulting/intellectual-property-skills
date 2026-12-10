@@ -1,0 +1,226 @@
+#!/usr/bin/env python3
+"""Valida una scheda di inventario di asset di proprietà intellettuale.
+
+Controlla forma e coerenza, non la correttezza giuridica.
+Regole: titolare verificato solo con evidenza esaminata e datata; numero di registrazione solo con
+fonte esaminata e mai per segreti, know-how, opere e software non registrati; scadenza solo con fonte
+e mai VERIFICATO; campi non forniti null (mai segnaposti né 0); nessun campo di brevettabilità,
+novità, libertà di attuazione o attestazione; un'iniziativa può dare più asset distinti.
+"""
+import json
+import re
+import sys
+from datetime import date
+
+STATUSES = {
+    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
+    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+}
+OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+CATEGORIES = {"invenzione", "marchio", "design", "software", "opera", "know_how", "segreto_commerciale", "altro"}
+UNREGISTERED = {"know_how", "segreto_commerciale"}
+CONFIDENTIALITY = {"pubblico", "riservato", "segreto"}
+EVIDENCE_KINDS = {"registro", "contratto", "documento", "dichiarazione"}
+FORBIDDEN_KEYS = {
+    "brevettabile", "brevettabilita", "patentable", "patentability", "novita", "novelty",
+    "libero", "disponibile", "freedom_to_operate", "fto", "libera_attuazione",
+    "titolarita_certificata", "validita", "conforme", "valore", "valutazione_economica",
+}
+ID_RE = re.compile(r"^IP-\d{2,}$")
+PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+
+
+def _iso(v):
+    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
+        return False
+    try:
+        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
+        return True
+    except ValueError:
+        return False
+
+
+def _full_date(v):
+    try:
+        date.fromisoformat(v)
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def _text(v):
+    return isinstance(v, str) and v.strip() != ""
+
+
+def _text_or_null(v):
+    return v is None or _text(v)
+
+
+def _walk(node, path, errors):
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k in FORBIDDEN_KEYS:
+                errors.append(f"{path}.{k}: campo non ammesso (nessuna attestazione di brevettabilità, novità, libertà di attuazione o valore)")
+            _walk(v, f"{path}.{k}", errors)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            _walk(v, f"{path}[{i}]", errors)
+    elif isinstance(node, float) and (node != node or node in (float("inf"), float("-inf"))):
+        errors.append(f"{path}: numero non finito")
+
+
+def validate(doc):
+    errors = []
+    if not isinstance(doc, dict):
+        return ["radice: deve essere un oggetto"]
+    _walk(doc, "$", errors)
+
+    ctx = doc.get("context")
+    if not isinstance(ctx, dict):
+        errors.append("context: mancante")
+        ctx = {}
+    if not _text(ctx.get("company")):
+        errors.append("context.company: richiesto")
+    if not _full_date(ctx.get("as_of")):
+        errors.append("context.as_of: data ISO richiesta")
+    terr = ctx.get("territories")
+    if terr is not None and not (isinstance(terr, list) and terr and all(_text(t) for t in terr)):
+        errors.append("context.territories: elenco di testi oppure null se non indicati")
+
+    outcome = doc.get("outcome")
+    if outcome not in OUTCOMES:
+        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
+    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
+        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
+    elif outcome == "COMPLETO" and terr is None:
+        errors.append("outcome COMPLETO incompatibile con territori non indicati")
+
+    assets = doc.get("assets")
+    if not isinstance(assets, list) or not assets:
+        errors.append("assets: elenco non vuoto richiesto")
+        return errors
+
+    seen = set()
+    for n, a in enumerate(assets):
+        aid = a.get("id") if isinstance(a, dict) else None
+        tag = aid if isinstance(aid, str) else f"assets[{n}]"
+        if not isinstance(a, dict):
+            errors.append(f"{tag}: deve essere un oggetto")
+            continue
+        if not isinstance(aid, str) or not ID_RE.match(aid):
+            errors.append(f"{tag}: id nel formato IP-nn")
+        elif aid in seen:
+            errors.append(f"{tag}: id duplicato")
+        seen.add(aid)
+        cat, status, conf = a.get("category"), a.get("status"), a.get("confidentiality")
+        if cat not in CATEGORIES:
+            errors.append(f"{tag}.category: una tra {sorted(CATEGORIES)}")
+        if status not in STATUSES:
+            errors.append(f"{tag}.status: fuori dal vocabolario comune")
+        if conf not in CONFIDENTIALITY:
+            errors.append(f"{tag}.confidentiality: uno tra {sorted(CONFIDENTIALITY)}")
+        if not _text(a.get("description")):
+            errors.append(f"{tag}.description: descrizione non riservata richiesta")
+        for f in ("inventor_author", "declared_owner", "verified_owner"):
+            if not _text_or_null(a.get(f)):
+                errors.append(f"{tag}.{f}: testo oppure null se non noto (non un segnaposto)")
+
+        evidence = a.get("evidence") or []
+        if not isinstance(evidence, list):
+            errors.append(f"{tag}.evidence: deve essere un elenco")
+            evidence = []
+        examined = []
+        for e in evidence:
+            if not isinstance(e, dict) or not _text(e.get("ref")) or e.get("kind") not in EVIDENCE_KINDS:
+                errors.append(f"{tag}.evidence: ogni voce richiede ref e kind tra {sorted(EVIDENCE_KINDS)}")
+                continue
+            if e.get("date") is not None and not _iso(e.get("date")):
+                errors.append(f"{tag}.evidence: data AAAA, AAAA-MM o AAAA-MM-GG oppure null se non nota")
+            if not isinstance(e.get("examined"), bool):
+                errors.append(f"{tag}.evidence: examined deve essere true o false (esaminata o solo citata)")
+            if e.get("examined") is True and e.get("kind") != "dichiarazione":
+                examined.append(e)
+
+        # titolarità
+        if a.get("verified_owner") is not None:
+            if not any(e.get("date") is not None and e.get("kind") in ("registro", "contratto", "documento") for e in examined):
+                errors.append(f"{tag}.verified_owner: titolare verificato solo con registro, contratto o documento esaminato e datato")
+            if status != "VERIFICATO":
+                errors.append(f"{tag}.status: con un titolare verificato lo stato dell'asset è VERIFICATO")
+        if status == "VERIFICATO" and a.get("verified_owner") is None and not any(
+                e.get("date") is not None for e in examined):
+            errors.append(f"{tag}: VERIFICATO richiede un'evidenza esaminata e datata")
+
+        # registrazione
+        reg = a.get("registration")
+        if reg is not None:
+            if not isinstance(reg, dict):
+                errors.append(f"{tag}.registration: oggetto oppure null")
+            else:
+                for f in ("office", "number", "register_status"):
+                    if not _text_or_null(reg.get(f)):
+                        errors.append(f"{tag}.registration.{f}: testo oppure null se non noto")
+                if reg.get("filing_date") is not None and not _iso(reg.get("filing_date")):
+                    errors.append(f"{tag}.registration.filing_date: data parziale valida oppure null")
+                if any(reg.get(f) is not None for f in ("number", "filing_date", "register_status")):
+                    if cat in UNREGISTERED:
+                        errors.append(f"{tag}.registration: know-how e segreti commerciali non hanno numero di registrazione")
+                    if not any(e.get("kind") == "registro" for e in examined):
+                        errors.append(f"{tag}.registration: dati di registrazione solo con un registro esaminato tra le evidenze")
+        if conf == "segreto" and isinstance(reg, dict) and reg.get("number") is not None:
+            errors.append(f"{tag}: un asset segreto non può avere un numero di registrazione")
+
+        # scadenza
+        exp = a.get("expiry")
+        if exp is not None:
+            if not isinstance(exp, dict):
+                errors.append(f"{tag}.expiry: oggetto oppure null")
+            else:
+                if exp.get("date") is not None:
+                    if not _iso(exp.get("date")):
+                        errors.append(f"{tag}.expiry.date: data valida oppure null")
+                    if not _text(exp.get("source")):
+                        errors.append(f"{tag}.expiry: scadenza senza fonte")
+                    if exp.get("status") != "DA_CONFERMARE":
+                        errors.append(f"{tag}.expiry.status: la scadenza è sempre DA_CONFERMARE sul caso concreto")
+
+        # licenze
+        lic = a.get("licenses")
+        if lic is not None:
+            if not isinstance(lic, list):
+                errors.append(f"{tag}.licenses: elenco oppure null")
+            else:
+                for L in lic:
+                    if not isinstance(L, dict) or not _text(L.get("ref")):
+                        errors.append(f"{tag}.licenses: ogni voce richiede ref")
+                        continue
+                    for f in ("licensor", "licensee", "territory", "scope", "term"):
+                        if not _text_or_null(L.get(f)):
+                            errors.append(f"{tag}.licenses.{f}: testo oppure null se non noto")
+
+        if status != "VERIFICATO":
+            gaps = a.get("gaps")
+            if not isinstance(gaps, list) or not gaps or not all(_text(g) for g in gaps):
+                errors.append(f"{tag}.gaps: lacune e verifiche necessarie richieste per un asset non verificato")
+    return errors
+
+
+def main(argv):
+    if len(argv) != 2:
+        print("uso: validate_inventory.py <scheda.json>", file=sys.stderr)
+        return 2
+    try:
+        with open(argv[1], encoding="utf-8") as fh:
+            doc = json.load(fh)
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"FAIL: {exc}")
+        return 1
+    errors = validate(doc)
+    for e in errors:
+        print("ERRORE:", e)
+    print("PASS" if not errors else f"FAIL: {len(errors)} errori")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
