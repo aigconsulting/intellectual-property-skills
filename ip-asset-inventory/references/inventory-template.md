@@ -1,0 +1,8 @@
+# Modello di scheda: inventario asset IP
+
+1. **Perimetro**: azienda, data analisi, territori di interesse (`null` se non indicati).
+2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con motivo.
+3. **Asset**: ID `IP-nn`, categoria, descrizione **non riservata**, riservatezza (`pubblico`, `riservato`, `segreto`), inventore/autore, titolare dichiarato, titolare verificato (solo con evidenza esaminata), registrazione (ufficio, numero, data deposito, stato nel registro), territori, licenze e vincoli, scadenza (data, fonte, sempre da confermare), evidenze (riferimento, tipo, data, esaminata sì/no), stato (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)), lacune.
+4. **Decisioni pendenti**: verifiche da fare con specialisti, documenti da procurare.
+
+Regole di forma: campo non fornito `null`, mai un segnaposto né uno 0; nessun numero di registrazione senza fonte esaminata; nessun campo di brevettabilità, novità, libertà di attuazione o titolarità certificata; segreti e know-how non hanno numero di registrazione.

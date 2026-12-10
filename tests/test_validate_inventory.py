@@ -1,0 +1,106 @@
+import copy
+import json
+import pathlib
+import unittest
+
+from scripts.validate_inventory import validate
+
+EXAMPLE = pathlib.Path(__file__).resolve().parents[1] / "ip-asset-inventory" / "references" / "example-inventory.json"
+
+
+def sample():
+    return copy.deepcopy(json.loads(EXAMPLE.read_text(encoding="utf-8")))
+
+
+def asset(doc, aid):
+    return next(a for a in doc["assets"] if a["id"] == aid)
+
+
+class ValidateInventory(unittest.TestCase):
+    def bad(self, doc, fragment):
+        errs = validate(doc)
+        self.assertTrue(any(fragment in e for e in errs), f"{fragment!r} non trovato in {errs}")
+
+    def test_example_passes(self):
+        self.assertEqual(validate(sample()), [])
+
+    def test_verified_owner_needs_examined_dated_evidence(self):
+        a = sample(); asset(a, "IP-01")["evidence"][0]["examined"] = False
+        self.bad(a, "titolare verificato solo con")
+        a = sample(); asset(a, "IP-01")["evidence"][0]["date"] = None
+        self.bad(a, "titolare verificato solo con")
+
+    def test_declaration_is_not_verification(self):
+        a = sample(); i = asset(a, "IP-02"); i["verified_owner"] = "Conserve Demo S.r.l."
+        i["evidence"][0]["examined"] = True
+        self.bad(a, "titolare verificato solo con")
+
+    def test_verified_owner_needs_verified_status(self):
+        a = sample(); asset(a, "IP-01")["status"] = "DICHIARATO"
+        self.bad(a, "lo stato dell'asset è VERIFICATO")
+
+    def test_registration_needs_examined_register(self):
+        a = sample(); i = asset(a, "IP-02")
+        i["registration"] = {"office": None, "number": "123", "filing_date": None, "register_status": None}
+        self.bad(a, "registro esaminato")
+
+    def test_know_how_has_no_registration_number(self):
+        a = sample(); i = asset(a, "IP-04")
+        i["registration"] = {"office": None, "number": "123", "filing_date": None, "register_status": None}
+        self.bad(a, "non hanno numero di registrazione")
+
+    def test_expiry_needs_source_and_stays_to_confirm(self):
+        a = sample(); asset(a, "IP-01")["expiry"]["source"] = None
+        self.bad(a, "scadenza senza fonte")
+        a = sample(); asset(a, "IP-01")["expiry"]["status"] = "VERIFICATO"
+        self.bad(a, "sempre DA_CONFERMARE")
+
+    def test_partial_dates_ok_and_bad_dates_rejected(self):
+        a = sample(); asset(a, "IP-01")["registration"]["filing_date"] = "2023"
+        self.assertEqual(validate(a), [])
+        a = sample(); asset(a, "IP-01")["registration"]["filing_date"] = "2023-13"
+        self.bad(a, "filing_date")
+
+    def test_placeholder_owner_rejected(self):
+        a = sample(); asset(a, "IP-02")["verified_owner"] = ""
+        self.bad(a, "testo oppure null")
+
+    def test_forbidden_attestation_keys(self):
+        for k in ("brevettabile", "novita", "libero", "freedom_to_operate", "valore"):
+            a = sample(); asset(a, "IP-02")[k] = True
+            self.bad(a, "campo non ammesso")
+
+    def test_status_vocabulary_and_conflict(self):
+        a = sample(); asset(a, "IP-01")["status"] = "STATO_INESISTENTE"
+        self.bad(a, "fuori dal vocabolario")
+        a = sample(); i = asset(a, "IP-02"); i["status"] = "CONFLITTO_FONTI"; i["verified_owner"] = None
+        i["gaps"] = ["risolvere il conflitto fra documenti"]
+        self.assertEqual(validate(a), [])
+
+    def test_unverified_needs_gaps(self):
+        a = sample(); asset(a, "IP-03")["gaps"] = []
+        self.bad(a, "lacune")
+
+    def test_non_complete_needs_reason_and_complete_needs_territories(self):
+        a = sample(); a.pop("outcome_reason")
+        self.bad(a, "outcome_reason")
+        a = sample(); a["outcome"] = "COMPLETO"; a["context"]["territories"] = None
+        self.bad(a, "territori non indicati")
+
+    def test_territories_null_allowed(self):
+        a = sample(); a["context"]["territories"] = None
+        self.assertEqual(validate(a), [])
+
+    def test_secret_has_no_registration_number(self):
+        a = sample(); i = asset(a, "IP-01"); i["confidentiality"] = "segreto"
+        self.bad(a, "segreto non può avere")
+
+    def test_duplicate_and_bad_id(self):
+        a = sample(); a["assets"][1]["id"] = "IP-01"
+        self.bad(a, "id duplicato")
+        a = sample(); a["assets"][1]["id"] = "X1"
+        self.bad(a, "formato IP-nn")
+
+
+if __name__ == "__main__":
+    unittest.main()
