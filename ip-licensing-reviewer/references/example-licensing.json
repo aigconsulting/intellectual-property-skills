@@ -6,6 +6,9 @@
   },
   "outcome": "PARZIALE",
   "outcome_reason": "Solo la licenza di marchio ha un contratto esaminato; gli altri accordi sono dichiarati o in conflitto",
+  "verification_points": [
+    "LIC-03: quale versione contrattuale sia stata sottoscritta (durata 2 o 5 anni): verifica con uno specialista"
+  ],
   "contracts": [
     {
       "id": "LIC-01",

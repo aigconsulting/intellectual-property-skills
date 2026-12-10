@@ -5,7 +5,8 @@ Controlla forma e coerenza, non la correttezza giuridica: individua e confronta 
 giudica validità, legittimità, conformità o congruità delle royalty.
 Regole: VERIFICATO solo con contratto o documento esaminato e datato; DICHIARATO con riferimento
 alla fonte; clausole o fonti discordanti CONFLITTO_FONTI; campi non forniti null (mai segnaposti né 0);
-COMPLETO incompatibile con un contratto non esaminato.
+COMPLETO incompatibile con un contratto non esaminato, non VERIFICATO o con clausole principali ignote
+(null) non dichiarate NON_APPLICABILI in not_applicable_clauses; punti da verificare in verification_points.
 """
 import json
 import re
@@ -23,6 +24,7 @@ SUBLICENSING = {"ammesse", "vietate", "con_consenso"}
 BACKGROUND = {"background", "risultati", "misto"}
 SOFTWARE = {"open_source", "proprietario", "misto"}
 EVIDENCE_KINDS = {"contratto", "documento", "registro", "dichiarazione"}
+PRINCIPAL_CLAUSES = ("exclusivity", "field_of_use", "territory", "term", "sublicensing", "royalty", "exit")
 CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit")
 FORBIDDEN_KEYS = {
     "parere_legale", "contratto_valido", "conforme", "royalty_congrua",
@@ -179,10 +181,21 @@ def validate(doc):
                 cl.get(f) is None for f in ("exclusivity", "territory", "term")):
             errors.append(f"{tag}: VERIFICATO con clausole essenziali null (esclusività, territorio, durata): indicare il valore o usare PARZIALE/DA_CONFERMARE")
 
+        na = c.get("not_applicable_clauses")
+        if na is not None and not (isinstance(na, list) and na and all(n in PRINCIPAL_CLAUSES for n in na)
+                                   and len(set(na)) == len(na)):
+            errors.append(f"{tag}.not_applicable_clauses: elenco non vuoto senza duplicati di clausole tra {list(PRINCIPAL_CLAUSES)} oppure assente")
+        elif na and any(cl.get(n) is not None for n in na):
+            errors.append(f"{tag}.not_applicable_clauses: una clausola NON_APPLICABILE deve essere null in clauses")
+
         if status != "VERIFICATO":
             gaps = c.get("gaps")
             if not isinstance(gaps, list) or not gaps or not all(_text(g) for g in gaps):
                 errors.append(f"{tag}.gaps: lacune e verifiche necessarie richieste per un contratto non verificato")
+
+    vp = doc.get("verification_points")
+    if vp is not None and not (isinstance(vp, list) and vp and all(_text(v) for v in vp)):
+        errors.append("verification_points: elenco di testi non vuoto oppure assente (punti da verificare con uno specialista)")
 
     outcome = doc.get("outcome")
     if outcome not in OUTCOMES:
@@ -196,6 +209,16 @@ def validate(doc):
             errors.append("outcome COMPLETO incompatibile con un contratto non esaminato")
         if any(isinstance(c, dict) and c.get("status") in ("CONFLITTO_FONTI", "MANCANTE") for c in contracts):
             errors.append("outcome COMPLETO incompatibile con contratti in CONFLITTO_FONTI o MANCANTE")
+        for c in contracts:
+            if not isinstance(c, dict):
+                continue
+            if c.get("status") not in ("CONFLITTO_FONTI", "MANCANTE", "VERIFICATO"):
+                errors.append(f"{c.get('id')}: outcome COMPLETO richiede contratti VERIFICATO (un estratto o una dichiarazione restano non verificati)")
+            cl = c.get("clauses") if isinstance(c.get("clauses"), dict) else {}
+            na = c.get("not_applicable_clauses") if isinstance(c.get("not_applicable_clauses"), list) else []
+            missing = [f for f in PRINCIPAL_CLAUSES if cl.get(f) is None and f not in na]
+            if missing:
+                errors.append(f"{c.get('id')}: outcome COMPLETO incompatibile con clausole principali ignote ({', '.join(missing)}): indicarle o dichiararle in not_applicable_clauses")
     return errors
 
 
