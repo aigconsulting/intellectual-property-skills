@@ -79,8 +79,8 @@ def validate(doc):
     if not isinstance(ctx, dict):
         errors.append("context: mancante")
         ctx = {}
-    if not _text(ctx.get("company")):
-        errors.append("context.company: richiesto")
+    if not _text_or_null(ctx.get("company")):
+        errors.append("context.company: testo oppure null se non fornita (non un segnaposto)")
     if not _full_date(ctx.get("as_of")):
         errors.append("context.as_of: data ISO richiesta")
     terr = ctx.get("territories")
@@ -92,8 +92,8 @@ def validate(doc):
         errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
     elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
         errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "COMPLETO" and terr is None:
-        errors.append("outcome COMPLETO incompatibile con territori non indicati")
+    elif outcome == "COMPLETO" and (terr is None or ctx.get("company") is None):
+        errors.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
 
     assets = doc.get("assets")
     if not isinstance(assets, list) or not assets:
@@ -117,8 +117,10 @@ def validate(doc):
             errors.append(f"{tag}.category: una tra {sorted(CATEGORIES)}")
         if status not in STATUSES:
             errors.append(f"{tag}.status: fuori dal vocabolario comune")
-        if conf not in CONFIDENTIALITY:
-            errors.append(f"{tag}.confidentiality: uno tra {sorted(CONFIDENTIALITY)}")
+        if conf is not None and conf not in CONFIDENTIALITY:
+            errors.append(f"{tag}.confidentiality: uno tra {sorted(CONFIDENTIALITY)} oppure null se non indicato")
+        elif conf is None and (status == "VERIFICATO" or outcome == "COMPLETO"):
+            errors.append(f"{tag}.confidentiality: null incompatibile con asset VERIFICATO o esito COMPLETO")
         if not _text(a.get("description")):
             errors.append(f"{tag}.description: descrizione non riservata richiesta")
         for f in ("inventor_author", "declared_owner", "verified_owner"):
