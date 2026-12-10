@@ -1,0 +1,127 @@
+import copy
+import json
+import pathlib
+import unittest
+
+from scripts.validate_licensing import validate
+
+EXAMPLE = pathlib.Path(__file__).resolve().parents[1] / "ip-licensing-reviewer" / "references" / "example-licensing.json"
+
+
+def sample():
+    return copy.deepcopy(json.loads(EXAMPLE.read_text(encoding="utf-8")))
+
+
+def con(doc, cid):
+    return next(c for c in doc["contracts"] if c["id"] == cid)
+
+
+class ValidateLicensing(unittest.TestCase):
+    def bad(self, doc, fragment):
+        errs = validate(doc)
+        self.assertTrue(any(fragment in e for e in errs), f"{fragment!r} non trovato in {errs}")
+
+    def test_example_passes(self):
+        self.assertEqual(validate(sample()), [])
+
+    def test_verified_needs_examined_dated_contract(self):
+        a = sample(); con(a, "LIC-01")["evidence"][0]["examined"] = False
+        self.bad(a, "VERIFICATO richiede")
+        a = sample(); con(a, "LIC-01")["evidence"][0]["date"] = None
+        self.bad(a, "VERIFICATO richiede")
+
+    def test_declaration_alone_cannot_be_verified(self):
+        a = sample(); c = con(a, "LIC-02"); c["status"] = "VERIFICATO"; c["gaps"] = []
+        self.bad(a, "VERIFICATO richiede")
+
+    def test_declared_needs_source_reference(self):
+        a = sample(); con(a, "LIC-02")["evidence"] = []
+        self.bad(a, "DICHIARATO richiede il riferimento alla fonte")
+
+    def test_conflict_requires_status_and_vice_versa(self):
+        a = sample(); con(a, "LIC-03")["status"] = "DICHIARATO"
+        self.bad(a, "richiedono CONFLITTO_FONTI")
+        a = sample(); con(a, "LIC-03")["conflicts"] = []
+        self.bad(a, "richiede almeno un conflitto")
+        a = sample(); con(a, "LIC-03")["conflicts"][0]["sources"] = ["solo una"]
+        self.bad(a, "almeno due fonti")
+
+    def test_status_vocabulary_error_lists_allowed_statuses(self):
+        a = sample(); con(a, "LIC-01")["status"] = "STATO_INESISTENTE"
+        errs = validate(a)
+        msg = next(e for e in errs if "fuori dal vocabolario" in e)
+        for s in ("VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
+                  "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE"):
+            self.assertIn(s, msg)
+
+    def test_royalty_zero_or_placeholder_rejected(self):
+        a = sample(); con(a, "LIC-01")["clauses"]["royalty"] = 0
+        self.bad(a, "mai segnaposto né 0")
+        a = sample(); con(a, "LIC-01")["clauses"]["royalty"] = ""
+        self.bad(a, "clauses.royalty")
+
+    def test_unknown_clauses_null_allowed(self):
+        a = sample()
+        for f in ("field_of_use", "territory", "term", "royalty", "exit", "exclusivity", "sublicensing", "obligations"):
+            con(a, "LIC-02")["clauses"][f] = None
+        self.assertEqual(validate(a), [])
+
+    def test_verified_with_null_essential_clauses_rejected(self):
+        a = sample(); con(a, "LIC-01")["clauses"]["term"] = None
+        self.bad(a, "clausole essenziali null")
+
+    def test_forbidden_legal_opinion_keys(self):
+        for k in ("parere_legale", "contratto_valido", "conforme", "royalty_congrua"):
+            a = sample(); con(a, "LIC-01")[k] = True
+            self.bad(a, "campo non ammesso")
+
+    def test_non_complete_needs_reason(self):
+        a = sample(); a.pop("outcome_reason")
+        self.bad(a, "outcome_reason")
+
+    def test_complete_incompatible_with_unexamined_contract(self):
+        a = sample(); a["outcome"] = "COMPLETO"
+        self.bad(a, "contratto non esaminato")
+        a = sample(); a["outcome"] = "COMPLETO"; a["context"]["territories"] = None
+        self.bad(a, "non indicati")
+
+    def test_complete_incompatible_with_conflict(self):
+        a = sample(); a["outcome"] = "COMPLETO"
+        for c in a["contracts"]:
+            c["evidence"] = [{"ref": "Contratto (sintetico)", "kind": "contratto", "date": "2026-02-20", "examined": True}]
+        self.bad(a, "CONFLITTO_FONTI o MANCANTE")
+
+    def test_complete_valid_when_all_examined(self):
+        a = sample(); a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
+        a["contracts"] = [con(a, "LIC-01")]
+        self.assertEqual(validate(a), [])
+
+    def test_unverified_needs_gaps(self):
+        a = sample(); con(a, "LIC-02")["gaps"] = []
+        self.bad(a, "lacune")
+
+    def test_company_territories_null_allowed(self):
+        a = sample(); a["context"]["company"] = None; a["context"]["territories"] = None
+        self.assertEqual(validate(a), [])
+        a = sample(); a["context"]["company"] = ""
+        self.bad(a, "context.company")
+
+    def test_enums_and_ids(self):
+        a = sample(); con(a, "LIC-01")["clauses"]["exclusivity"] = "forse"
+        self.bad(a, "exclusivity")
+        a = sample(); con(a, "LIC-01")["type"] = "boh"
+        self.bad(a, ".type")
+        a = sample(); a["contracts"][1]["id"] = "LIC-01"
+        self.bad(a, "id duplicato")
+        a = sample(); a["contracts"][1]["id"] = "X1"
+        self.bad(a, "formato LIC-nn")
+        a = sample(); con(a, "LIC-01")["asset_id"] = "A1"
+        self.bad(a, "asset_id")
+
+    def test_bad_dates(self):
+        a = sample(); con(a, "LIC-01")["evidence"][0]["date"] = "2026-13"
+        self.bad(a, "data AAAA")
+
+
+if __name__ == "__main__":
+    unittest.main()
