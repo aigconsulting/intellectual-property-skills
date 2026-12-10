@@ -225,5 +225,64 @@ class ValidatePatentLandscape(unittest.TestCase):
         self.bad(a, "publication_date")
 
 
+    def blocked_declared(self):
+        a = sample()
+        a["context"]["as_of"] = "2026-12-10"
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        a["outcome_reason"] = "Solo dichiarazioni in chat"
+        a["databases"] = [{
+            "id": "DB-01", "category": "brevetti_ufficiale", "name": "Espacenet", "query": "immersion cooling battery",
+            "classifications": None, "search_date": "2026-11-20", "examined": False,
+            "reference": "Messaggio dell'utente del 2026-12-10", "status": "DICHIARATO",
+            "gaps": ["Esportazione non fornita"]}]
+        a["documents"] = [{
+            "id": "PD-01", "kind": "documento", "identifier": None, "title": None, "applicant": None,
+            "family_id": None, "publication_date": None, "legal_status": None, "legal_status_date": None,
+            "found_in": ["DB-01"], "conflicts": [],
+            "evidence": [{"ref": "Messaggio: sigla scritta dall'utente 'EP-AAA'", "kind": "dichiarazione",
+                          "date": "2026-12-10", "examined": False}],
+            "status": "DICHIARATO", "gaps": ["Titolare non nominato", "Documento non fornito"]}]
+        return a
+
+    def test_declared_sigla_in_evidence_with_null_identifier_and_declared_found_in(self):
+        self.assertEqual(validate(self.blocked_declared()), [])
+
+    def test_declared_applicant_description_must_not_be_placeholder(self):
+        a = self.blocked_declared(); a["documents"][0]["applicant"] = "non indicato"
+        self.bad(a, "applicant")
+        a = self.blocked_declared(); a["documents"][0]["applicant"] = "n.d."
+        self.bad(a, "applicant")
+
+    def test_disagreeing_declared_sources_are_da_confermare_with_two_declarations(self):
+        a = self.blocked_declared()
+        d = a["documents"][0]
+        d["status"] = "DA_CONFERMARE"
+        d["evidence"] = [
+            {"ref": "Banca dati A: 'concesso' (consultata 2026-11-02), dichiarato dall'utente", "kind": "dichiarazione",
+             "date": "2026-12-10", "examined": False},
+            {"ref": "Banca dati B: 'decaduto' (consultata 2026-11-10), dichiarato dall'utente", "kind": "dichiarazione",
+             "date": "2026-12-10", "examined": False}]
+        self.assertEqual(validate(a), [])
+        # lo stesso disaccordo, solo dichiarato, non è CONFLITTO_FONTI
+        d["status"] = "CONFLITTO_FONTI"
+        d["conflicts"] = [{"topic": "legal_status", "sources": ["Banca dati A", "Banca dati B"]}]
+        self.bad(a, "CONFLITTO_FONTI richiede almeno due fonti documentali")
+
+    def test_declared_database_of_unknown_category_is_altro_with_label_name(self):
+        a = self.blocked_declared()
+        d = a["databases"][0]
+        d.update({"category": "altro", "name": "Banca dati A", "query": None, "search_date": "2026-11-02",
+                  "gaps": ["Categoria non determinata"]})
+        self.assertEqual(validate(a), [])
+        d["category"] = "banca_dati"
+        self.bad(a, "category")
+        d["category"] = "altro"; d["name"] = "TBD"
+        self.bad(a, "name")
+
+    def test_blocked_outcome_requires_search_gaps(self):
+        a = self.blocked_declared(); a["search_gaps"] = []
+        self.bad(a, "search_gaps")
+
+
 if __name__ == "__main__":
     unittest.main()
