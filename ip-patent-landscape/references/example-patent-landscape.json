@@ -1,0 +1,105 @@
+{
+  "context": {
+    "company": "Conserve Demo S.r.l. (dato sintetico)",
+    "asset_id": "IP-02",
+    "technology_scope": "Processo di confezionamento in atmosfera protettiva di conserve vegetali (dato sintetico)",
+    "territories": ["Italia", "Unione europea"],
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Una sola ricerca verificata in una banca dati ufficiale; letteratura non brevettuale non consultata; un documento solo dichiarato e uno con fonti discordanti sullo stato giuridico",
+  "databases": [
+    {
+      "id": "DB-01",
+      "category": "brevetti_ufficiale",
+      "name": "Banca dati brevettuale ufficiale (dato sintetico)",
+      "query": "parole chiave non riservate: confezionamento, atmosfera protettiva, conserve vegetali",
+      "classifications": null,
+      "search_date": "2026-02-26",
+      "examined": true,
+      "reference": "Esportazione dei risultati allegata dall'utente (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "DB-02",
+      "category": "letteratura_non_brevettuale",
+      "name": null,
+      "query": null,
+      "classifications": null,
+      "search_date": null,
+      "examined": false,
+      "reference": null,
+      "status": "MANCANTE",
+      "gaps": ["Nessuna ricerca in letteratura scientifica o tecnica eseguita o documentata"]
+    }
+  ],
+  "documents": [
+    {
+      "id": "PD-01",
+      "kind": "famiglia",
+      "identifier": "XX-DEMO-0001 (identificativo sintetico, non reale)",
+      "title": "Titolo sintetico della famiglia",
+      "applicant": "Titolare Demo S.p.A. (sintetico)",
+      "family_id": null,
+      "publication_date": "2021-05",
+      "legal_status": "In vita secondo il registro esaminato",
+      "legal_status_date": "2026-02-26",
+      "found_in": ["DB-01"],
+      "conflicts": [],
+      "evidence": [
+        {"ref": "Pubblicazione esaminata (dato sintetico)", "kind": "documento", "date": "2026-02-26", "examined": true},
+        {"ref": "Registro giuridico consultato (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+      ],
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "PD-02",
+      "kind": "documento",
+      "identifier": null,
+      "title": null,
+      "applicant": "Concorrente Demo (sintetico)",
+      "family_id": null,
+      "publication_date": null,
+      "legal_status": null,
+      "legal_status_date": null,
+      "found_in": [],
+      "conflicts": [],
+      "evidence": [
+        {"ref": "Messaggio dell'utente: brevetto di un concorrente visto in fiera, numero non ricordato", "kind": "dichiarazione", "date": "2026-02-27", "examined": false}
+      ],
+      "status": "DICHIARATO",
+      "gaps": ["Numero di pubblicazione", "Documento non fornito né esaminato"]
+    },
+    {
+      "id": "PD-03",
+      "kind": "famiglia",
+      "identifier": "XX-DEMO-0002 (identificativo sintetico, non reale)",
+      "title": null,
+      "applicant": "Titolare Demo S.p.A. (sintetico)",
+      "family_id": null,
+      "publication_date": "2019",
+      "legal_status": null,
+      "legal_status_date": null,
+      "found_in": ["DB-01"],
+      "conflicts": [
+        {"topic": "legal_status", "sources": ["Registro A (dato sintetico)", "Registro B (dato sintetico)"]}
+      ],
+      "evidence": [
+        {"ref": "Registro A (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true},
+        {"ref": "Registro B (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+      ],
+      "status": "CONFLITTO_FONTI",
+      "gaps": ["Stabilire lo stato giuridico con la fonte ufficiale più aggiornata"]
+    }
+  ],
+  "search_gaps": [
+    "Letteratura non brevettuale non consultata",
+    "Una sola banca dati e un solo insieme di parole chiave: la ricerca non è esaustiva",
+    "Nessuna classificazione usata"
+  ],
+  "verification_points": [
+    "Esito di brevettabilità, novità e libertà di operare: da richiedere a un consulente in proprietà industriale, non desumibile da questa scheda"
+  ]
+}
