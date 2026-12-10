@@ -96,6 +96,45 @@ class ValidateLicensing(unittest.TestCase):
         a["contracts"] = [con(a, "LIC-01")]
         self.assertEqual(validate(a), [])
 
+    def test_verification_points_official_key(self):
+        a = sample(); self.assertTrue(a["verification_points"])
+        a = sample(); a.pop("verification_points")
+        self.assertEqual(validate(a), [])
+        a = sample(); a["verification_points"] = []
+        self.bad(a, "verification_points")
+        a = sample(); a["verification_points"] = [""]
+        self.bad(a, "verification_points")
+
+    def complete_doc(self):
+        a = sample(); a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
+        a["contracts"] = [con(a, "LIC-01")]
+        return a
+
+    def test_complete_rejects_unknown_principal_clause(self):
+        a = self.complete_doc(); con(a, "LIC-01")["clauses"]["royalty"] = None
+        self.bad(a, "clausole principali ignote (royalty)")
+
+    def test_complete_allows_unknown_clause_declared_not_applicable(self):
+        a = self.complete_doc(); c = con(a, "LIC-01")
+        c["clauses"]["royalty"] = None; c["not_applicable_clauses"] = ["royalty"]
+        self.assertEqual(validate(a), [])
+        c["clauses"]["royalty"] = "Art. 5"
+        self.bad(a, "deve essere null")
+        c["clauses"]["royalty"] = None; c["not_applicable_clauses"] = ["obligations"]
+        self.bad(a, "not_applicable_clauses")
+
+    def test_complete_allows_null_obligations(self):
+        a = self.complete_doc(); con(a, "LIC-01")["clauses"]["obligations"] = None
+        self.assertEqual(validate(a), [])
+
+    def test_extract_is_not_verified_and_blocks_complete(self):
+        a = self.complete_doc(); con(a, "LIC-01")["status"] = "DA_CONFERMARE"
+        con(a, "LIC-01")["gaps"] = ["Testo integrale"]
+        self.bad(a, "richiede contratti VERIFICATO")
+        con(a, "LIC-01")["clauses"]["royalty"] = None
+        a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Solo estratto artt. 1-4"
+        self.assertEqual(validate(a), [])
+
     def test_unverified_needs_gaps(self):
         a = sample(); con(a, "LIC-02")["gaps"] = []
         self.bad(a, "lacune")
