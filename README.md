@@ -4,7 +4,7 @@ Skill per la tutela e la valorizzazione della proprieta intellettuale: brevetti,
 
 ## Struttura
 
-Ogni cartella contiene una skill autonoma con un file `SKILL.md` in formato Agent Skills, piu eventuali script e asset di supporto.
+Ogni cartella contiene una skill autonoma con un file `SKILL.md` in formato Agent Skills, più eventuali script e asset di supporto.
 
 ## Utilizzo
 
