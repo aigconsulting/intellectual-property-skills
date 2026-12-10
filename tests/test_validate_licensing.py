@@ -161,6 +161,45 @@ class ValidateLicensing(unittest.TestCase):
         a = sample(); con(a, "LIC-01")["evidence"][0]["date"] = "2026-13"
         self.bad(a, "data AAAA")
 
+    def test_empty_contracts_only_with_blocked_outcome_and_reason(self):
+        for outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"):
+            a = sample(); a["contracts"] = []; a.pop("verification_points")
+            a["outcome"] = outcome; a["outcome_reason"] = "Nessun contratto identificabile"
+            self.assertEqual(validate(a), [])
+        a = sample(); a["contracts"] = []; a["outcome"] = "BLOCCATO_DA_DATI"; a.pop("outcome_reason")
+        self.bad(a, "elenco vuoto ammesso solo")
+        a = sample(); a["contracts"] = []; a["outcome"] = "PARZIALE"
+        self.bad(a, "elenco vuoto ammesso solo")
+        a = sample(); a["contracts"] = []; a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
+        self.bad(a, "elenco vuoto ammesso solo")
+        self.bad(a, "nessun contratto")
+        a = sample(); a["contracts"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "contracts: elenco richiesto")
+
+    def test_partial_requires_an_examined_contract_or_extract(self):
+        a = sample()
+        for c in a["contracts"]:
+            for e in c["evidence"]:
+                e["examined"] = False
+            if c["status"] == "VERIFICATO":
+                c["status"] = "DICHIARATO"
+        self.bad(a, "PARZIALE richiede almeno un contratto")
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual([e for e in validate(a) if "PARZIALE" in e], [])
+        a = sample()
+        self.assertEqual(validate(a), [])
+
+    def test_chat_only_declarations_with_null_context(self):
+        a = sample(); a["context"]["company"] = None; a["context"]["territories"] = None
+        a["outcome"] = "BLOCCATO_DA_FONTI"; a["outcome_reason"] = "Solo dichiarazioni in chat"
+        a["contracts"] = [con(a, "LIC-02")]
+        con(a, "LIC-02")["evidence"][0]["date"] = "2026-12-10"
+        self.assertEqual(validate(a), [])
+        con(a, "LIC-02")["clauses"]["royalty"] = 0
+        self.bad(a, "mai segnaposto né 0")
+        con(a, "LIC-02")["clauses"]["royalty"] = ""
+        self.bad(a, "clauses.royalty")
+
 
 if __name__ == "__main__":
     unittest.main()
