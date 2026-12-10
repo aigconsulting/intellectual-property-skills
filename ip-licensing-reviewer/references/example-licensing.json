@@ -1,0 +1,98 @@
+{
+  "context": {
+    "company": "Conserve Demo S.r.l. (dato sintetico)",
+    "as_of": "2026-03-01",
+    "territories": ["Italia", "Unione europea"]
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Solo la licenza di marchio ha un contratto esaminato; gli altri accordi sono dichiarati o in conflitto",
+  "contracts": [
+    {
+      "id": "LIC-01",
+      "type": "licenza",
+      "asset_id": "IP-01",
+      "licensor": "Conserve Demo S.r.l.",
+      "licensee": "Distribuzione Demo S.p.A. (sintetico)",
+      "version": "Contratto del 2025-06-10, senza emendamenti noti",
+      "background_results": null,
+      "software_kind": null,
+      "clauses": {
+        "exclusivity": "non_esclusiva",
+        "field_of_use": "Commercializzazione di conserve a marchio (dato sintetico)",
+        "territory": "Italia",
+        "term": "3 anni dalla firma, rinnovo tacito",
+        "sublicensing": "vietate",
+        "royalty": "Percentuale sul fatturato netto come da art. 5 (importo non riportato)",
+        "obligations": ["Rispetto delle linee guida di qualità del licenziante"],
+        "exit": "Recesso con preavviso di 6 mesi"
+      },
+      "conflicts": [],
+      "evidence": [
+        {"ref": "Contratto di licenza di marchio (dato sintetico)", "kind": "contratto", "date": "2026-02-20", "examined": true}
+      ],
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "LIC-02",
+      "type": "trasferimento_tecnologico",
+      "asset_id": "IP-02",
+      "licensor": "Universita Demo (sintetico)",
+      "licensee": "Conserve Demo S.r.l.",
+      "version": null,
+      "background_results": "misto",
+      "software_kind": null,
+      "clauses": {
+        "exclusivity": null,
+        "field_of_use": null,
+        "territory": null,
+        "term": null,
+        "sublicensing": null,
+        "royalty": null,
+        "obligations": null,
+        "exit": null
+      },
+      "conflicts": [],
+      "evidence": [
+        {"ref": "Dichiarazione dell'azienda: accordo con l'università per il processo di confezionamento", "kind": "dichiarazione", "date": null, "examined": false}
+      ],
+      "status": "DICHIARATO",
+      "gaps": [
+        "Testo dell'accordo e versione firmata",
+        "Distinzione fra background e risultati nell'accordo"
+      ]
+    },
+    {
+      "id": "LIC-03",
+      "type": "licenza",
+      "asset_id": "IP-03",
+      "licensor": "Fornitore Software Demo (sintetico)",
+      "licensee": "Conserve Demo S.r.l.",
+      "version": "Due versioni in circolazione: 2024-01 e 2025-09",
+      "background_results": null,
+      "software_kind": "proprietario",
+      "clauses": {
+        "exclusivity": null,
+        "field_of_use": null,
+        "territory": null,
+        "term": "Durata discordante: 2 anni nella versione 2024-01, 5 anni nella versione 2025-09",
+        "sublicensing": null,
+        "royalty": null,
+        "obligations": null,
+        "exit": null
+      },
+      "conflicts": [
+        {"topic": "durata", "sources": ["Versione 2024-01 (art. 3)", "Versione 2025-09 (art. 3)"]}
+      ],
+      "evidence": [
+        {"ref": "Versione 2024-01 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true},
+        {"ref": "Versione 2025-09 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true}
+      ],
+      "status": "CONFLITTO_FONTI",
+      "gaps": [
+        "Stabilire con le parti quale versione sia stata sottoscritta",
+        "Verifica con uno specialista prima di qualsiasi decisione"
+      ]
+    }
+  ]
+}
