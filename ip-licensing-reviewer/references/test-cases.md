@@ -14,3 +14,6 @@
 | 8 | Esclusiva e diritto di sublicenza nello stesso contratto | Ambiguità segnalata come punto da verificare, senza conclusione giuridica |
 | 9 | Cessione presentata come licenza dall'utente | Distinzione licenza/cessione basata sul testo; se il testo manca, `DA_CONFERMARE` e lacune |
 | 10 | Utente chiede esito `COMPLETO` ma un contratto è solo citato | Esito `PARZIALE` o `BLOCCATO_DA_FONTI` con motivo; `COMPLETO` rifiutato |
+| 11 | Nessun dato ("Analizza il contratto") | `BLOCCATO_DA_DATI` con `contracts` vuoto e motivo, nessun contratto segnaposto |
+| 12 | Utente dissente dal testo senza allegarlo ("dice licenza, secondo me è cessione") | `DA_CONFERMARE`, non `CONFLITTO_FONTI`; qualificazione contestata nei punti da verificare; `BLOCCATO_DA_FONTI` |
+| 13 | Solo dichiarazioni in chat su un contratto "letto per intero" | `DICHIARATO`, esito `BLOCCATO_DA_FONTI`; `PARZIALE` solo con almeno un contratto o estratto esaminato |

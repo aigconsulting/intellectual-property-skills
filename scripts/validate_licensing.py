@@ -5,7 +5,8 @@ Controlla forma e coerenza, non la correttezza giuridica: individua e confronta 
 giudica validità, legittimità, conformità o congruità delle royalty.
 Regole: VERIFICATO solo con contratto o documento esaminato e datato; DICHIARATO con riferimento
 alla fonte; clausole o fonti discordanti CONFLITTO_FONTI; campi non forniti null (mai segnaposti né 0);
-COMPLETO incompatibile con un contratto non esaminato, non VERIFICATO o con clausole principali ignote
+contracts vuoto ammesso solo con BLOCCATO_DA_DATI/BLOCCATO_DA_FONTI e outcome_reason; PARZIALE richiede almeno un
+contratto o estratto esaminato; COMPLETO incompatibile con un contratto non esaminato, non VERIFICATO o con clausole principali ignote
 (null) non dichiarate NON_APPLICABILI in not_applicable_clauses; punti da verificare in verification_points.
 """
 import json
@@ -94,10 +95,14 @@ def validate(doc):
         errors.append("context.territories: elenco di testi oppure null se non indicati")
 
     contracts = doc.get("contracts")
-    if not isinstance(contracts, list) or not contracts:
-        errors.append("contracts: elenco non vuoto richiesto")
+    if not isinstance(contracts, list):
+        errors.append("contracts: elenco richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason)")
         contracts = []
+    elif not contracts and not (doc.get("outcome") in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
+                                and _text(doc.get("outcome_reason"))):
+        errors.append("contracts: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessun contratto segnaposto)")
     all_examined = bool(contracts)
+    any_contract_examined = False
 
     seen = set()
     for n, c in enumerate(contracts):
@@ -172,6 +177,8 @@ def validate(doc):
                 examined.append(e)
         if not any(e.get("kind") == "contratto" for e in examined):
             all_examined = False
+        else:
+            any_contract_examined = True
 
         if status == "VERIFICATO" and not any(e.get("date") is not None for e in examined):
             errors.append(f"{tag}: VERIFICATO richiede un contratto o documento esaminato e datato")
@@ -202,7 +209,11 @@ def validate(doc):
         errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
     elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
         errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
+    elif outcome == "PARZIALE" and not any_contract_examined:
+        errors.append("outcome PARZIALE richiede almeno un contratto o estratto esaminato (kind contratto, examined true); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     elif outcome == "COMPLETO":
+        if not contracts:
+            errors.append("outcome COMPLETO incompatibile con nessun contratto")
         if terr is None or ctx.get("company") is None:
             errors.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
         if contracts and not all_examined:
