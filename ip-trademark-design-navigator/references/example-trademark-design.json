@@ -1,0 +1,132 @@
+{
+  "context": {
+    "company": "Conserve Demo S.r.l. (dato sintetico)",
+    "asset_id": "IP-03",
+    "kind": "marchio",
+    "sign_text": "DEMOCONSERVE (segno sintetico)",
+    "representation": "denominativo",
+    "design_features": null,
+    "territories": ["Italia", "Unione europea"],
+    "disclosure_status": null,
+    "disclosure_ref": null,
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Una sola ricerca testuale verificata in un registro ufficiale; nessuna ricerca per titolare; un prodotto con classe solo dichiarata; un risultato citato ma non fornito",
+  "searches": [
+    {
+      "id": "RS-01",
+      "category": "registro_ue_ufficiale",
+      "name": "Registro ufficiale dei marchi dell'UE (dato sintetico)",
+      "search_type": "testuale",
+      "query": "DEMOCONSERVE",
+      "classes_searched": null,
+      "territory": "Unione europea",
+      "search_date": "2026-02-26",
+      "examined": true,
+      "reference": "Esportazione dei risultati allegata dall'utente (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "RS-02",
+      "category": "classificazione_ufficiale",
+      "name": "Strumento ufficiale di classificazione di prodotti e servizi (dato sintetico)",
+      "search_type": "classificazione",
+      "query": "conserve vegetali",
+      "classes_searched": null,
+      "territory": null,
+      "search_date": "2026-02-26",
+      "examined": true,
+      "reference": "Schermata allegata dall'utente (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "RS-03",
+      "category": "registro_nazionale_ufficiale",
+      "name": null,
+      "search_type": "figurativa",
+      "query": null,
+      "classes_searched": null,
+      "territory": "Italia",
+      "search_date": null,
+      "examined": false,
+      "reference": null,
+      "status": "MANCANTE",
+      "gaps": ["Nessuna ricerca nel registro nazionale eseguita o documentata"]
+    }
+  ],
+  "goods_services": [
+    {
+      "id": "GS-01",
+      "description": "Conserve vegetali",
+      "class_ref": "Classe XX (identificativo sintetico, non reale)",
+      "class_source": "RS-02",
+      "declared_class": null,
+      "reference": "Schermata allegata dall'utente (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "GS-02",
+      "description": "Servizio di vendita online",
+      "class_ref": null,
+      "class_source": null,
+      "declared_class": "Classe che l'utente ricorda come quella dei servizi commerciali (dato sintetico)",
+      "reference": "Messaggio dell'utente del 2026-03-01 (dato sintetico)",
+      "status": "DICHIARATO",
+      "gaps": ["Classe da verificare nella classificazione ufficiale"]
+    }
+  ],
+  "disclosures": [],
+  "results": [
+    {
+      "id": "TM-01",
+      "kind": "marchio",
+      "identifier": "XX-DEMO-TM-0001 (identificativo sintetico, non reale)",
+      "sign_text": "Segno sintetico trovato",
+      "owner": "Titolare Demo S.p.A. (sintetico)",
+      "classes": ["Classe XX (sintetico)"],
+      "territory": "Unione europea",
+      "filing_date": "2021-05",
+      "legal_status": "In vita secondo il registro esaminato",
+      "legal_status_date": "2026-02-26",
+      "found_in": ["RS-01"],
+      "source_conflicts": [],
+      "evidence": [
+        {"ref": "Scheda del risultato esaminata (dato sintetico)", "kind": "documento", "date": "2026-02-26", "examined": true},
+        {"ref": "Registro consultato (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+      ],
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "TM-02",
+      "kind": "marchio",
+      "identifier": null,
+      "sign_text": null,
+      "owner": null,
+      "classes": null,
+      "territory": null,
+      "filing_date": null,
+      "legal_status": null,
+      "legal_status_date": null,
+      "found_in": [],
+      "source_conflicts": [],
+      "evidence": [
+        {"ref": "Messaggio dell'utente: marchio di un concorrente visto in un PDF non allegato (dato sintetico)", "kind": "dichiarazione", "date": "2026-03-01", "examined": false}
+      ],
+      "status": "DICHIARATO",
+      "gaps": ["Numero di domanda o registrazione", "Documento non fornito né esaminato"]
+    }
+  ],
+  "search_gaps": [
+    "Ricerca figurativa e ricerca per titolare non eseguite",
+    "Registro nazionale non consultato",
+    "Una sola ricerca testuale: la ricerca non è esaustiva"
+  ],
+  "verification_points": [
+    "Registrabilità del segno e rapporto con i risultati trovati: da richiedere a un consulente in proprietà industriale, non desumibile da questa scheda"
+  ]
+}

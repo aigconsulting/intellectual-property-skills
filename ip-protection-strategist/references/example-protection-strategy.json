@@ -1,0 +1,97 @@
+{
+  "context": {
+    "company": "Conserve Demo S.r.l. (dato sintetico)",
+    "asset_id": "IP-02",
+    "asset_description": "Processo di confezionamento in atmosfera protettiva di conserve vegetali e relativo marchio di prodotto (dato sintetico)",
+    "objectives": ["Proteggere il processo prima di una dimostrazione pubblica", "Valutare la tutela del nome del prodotto"],
+    "territories": ["Italia", "Unione europea"],
+    "disclosure_status": "pianificata",
+    "disclosure_date": "2026-05",
+    "disclosure_ref": "Messaggio dell'utente del 2026-03-01: dimostrazione pubblica prevista (dato sintetico)",
+    "as_of": "2026-03-01"
+  },
+  "outcome": "PARZIALE",
+  "outcome_reason": "Una sola fonte ufficiale esaminata; opzioni su design, diritto d'autore e strumenti contrattuali non ancora confrontate; costi e termini non ricavati da fonte",
+  "sources": [
+    {
+      "id": "SRC-01",
+      "category": "registro_ufficiale",
+      "name": "Sito dell'ufficio nazionale per la proprietà industriale (dato sintetico)",
+      "reference": "Pagina informativa consultata e salvata dall'utente (dato sintetico)",
+      "date": "2026-02-27",
+      "examined": true,
+      "status": "VERIFICATO",
+      "gaps": []
+    },
+    {
+      "id": "SRC-02",
+      "category": "dichiarazione",
+      "name": null,
+      "reference": "Messaggio dell'utente del 2026-03-01: il processo è noto solo a tre dipendenti (dato sintetico)",
+      "date": "2026-03-01",
+      "examined": false,
+      "status": "DICHIARATO",
+      "gaps": ["Nessun accordo di riservatezza fornito"]
+    }
+  ],
+  "options": [
+    {
+      "id": "OP-01",
+      "instrument": "brevetto",
+      "description": "Possibile tutela del processo come invenzione, da valutare con uno specialista prima della dimostrazione pubblica",
+      "territories": ["Italia", "Unione europea"],
+      "prerequisites": ["Requisiti di tutela da verificare sulle fonti ufficiali dell'ufficio competente"],
+      "assumptions": ["Il processo non è ancora stato divulgato"],
+      "limits": ["Una divulgazione precedente al deposito può compromettere la tutela: verifica con uno specialista"],
+      "cost": {"amount": null, "currency": null, "source_ref": null},
+      "deadline": {"date": null, "period_value": null, "period_unit": null, "source_ref": null, "to_confirm": false},
+      "source_refs": ["SRC-01"],
+      "conflicts": [],
+      "decision_ref": null,
+      "na_reason": null,
+      "status": "IPOTESI",
+      "gaps": ["Costi e termini non ricavati da una fonte ufficiale", "Requisiti non ancora verificati sul caso concreto"]
+    },
+    {
+      "id": "OP-02",
+      "instrument": "segreto",
+      "description": "Mantenimento del processo come know-how riservato",
+      "territories": null,
+      "prerequisites": ["Misure di riservatezza documentate (accordi, accessi) da verificare"],
+      "assumptions": null,
+      "limits": ["Il know-how non protegge da chi lo ricava in modo autonomo"],
+      "cost": {"amount": null, "currency": null, "source_ref": null},
+      "deadline": {"date": null, "period_value": null, "period_unit": null, "source_ref": null, "to_confirm": false},
+      "source_refs": ["SRC-02"],
+      "conflicts": [],
+      "decision_ref": null,
+      "na_reason": null,
+      "status": "DICHIARATO",
+      "gaps": ["Misure di riservatezza solo dichiarate"]
+    },
+    {
+      "id": "OP-03",
+      "instrument": "marchio",
+      "description": "Possibile registrazione del nome del prodotto come marchio",
+      "territories": ["Italia"],
+      "prerequisites": null,
+      "assumptions": null,
+      "limits": null,
+      "cost": {"amount": null, "currency": null, "source_ref": null},
+      "deadline": {"date": null, "period_value": null, "period_unit": null, "source_ref": null, "to_confirm": false},
+      "source_refs": [],
+      "conflicts": [],
+      "decision_ref": null,
+      "na_reason": null,
+      "status": "MANCANTE",
+      "gaps": ["Segno, prodotti e servizi non forniti: vedi ip-trademark-design-navigator"]
+    }
+  ],
+  "gaps": [
+    "Design, diritto d'autore e strumenti contrattuali non confrontati",
+    "Costi e termini non ricavati da fonti ufficiali"
+  ],
+  "verification_points": [
+    "Tutela di processo e nome prima della dimostrazione pubblica: da sottoporre a un consulente in proprietà industriale, non desumibile da questa scheda"
+  ]
+}
