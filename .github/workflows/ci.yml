@@ -19,6 +19,8 @@ jobs:
         run: python3 scripts/validate_patent_landscape.py ip-patent-landscape/references/example-patent-landscape.json
       - name: Validazione della scheda di esempio (strategie di protezione)
         run: python3 scripts/validate_protection_strategy.py ip-protection-strategist/references/example-protection-strategy.json
+      - name: Validazione della scheda di esempio (marchi e design)
+        run: python3 scripts/validate_trademark_navigator.py ip-trademark-design-navigator/references/example-trademark-design.json
       - name: Vocabolario di stati (skills-core, commit fissato)
         uses: actions/checkout@v4
         with:

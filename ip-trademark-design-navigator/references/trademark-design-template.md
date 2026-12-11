@@ -1,0 +1,11 @@
+# Modello di scheda: verifica preliminare di marchi e design
+
+1. **Perimetro**: azienda, asset collegato (`IP-nn` o `null`), tipo (`marchio` o `design`), elemento denominativo come fornito, tipo di rappresentazione, caratteristiche visive (design), territori, divulgazione (design) con riferimento, data analisi. Ignoto = `null`.
+2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con motivo (obbligatorio se non `COMPLETO`).
+3. **Ricerche e consultazioni** (`RS-nn`): categoria di fonte, nome, tipo (`testuale`, `figurativa`, `classificazione`, `per_titolare`, `altro`), query, territorio, data, riferimento ai risultati, esaminata sì/no, stato (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)), lacune.
+4. **Prodotti e servizi** (`GS-nn`): descrizione, classe solo da consultazione verificata della classificazione ufficiale (`class_ref` con `class_source`), classe dichiarata dall'utente a parte (`declared_class`), stato, lacune.
+5. **Divulgazioni** (`DV-nn`, design): tipo, data, territorio, riferimento, esaminata sì/no, stato, lacune.
+6. **Risultati trovati** (`TM-nn`): identificativo come da fonte (`null` se ignoto), segno, titolare, classi come riportate, territorio, data di deposito, stato giuridico con data, ricerche in cui compaiono, conflitti fra fonti, evidenze, stato, lacune. I risultati sono elencati senza alcun giudizio di somiglianza.
+7. **Lacune di ricerca** (`search_gaps`) e **punti da verificare** (`verification_points`, solo valutazioni da sottoporre a un consulente).
+
+Regole di forma: campo non fornito `null`, mai un segnaposto né uno 0; nessuna classe o numero di registrazione a memoria; `VERIFICATO` solo con fonte esaminata e datata; `DICHIARATO` con riferimento; `CONFLITTO_FONTI` solo con due fonti documentali esaminate e valore `null`; `COMPLETO` solo con perimetro noto, prodotti e servizi, ricerche, risultati e divulgazioni tutti `VERIFICATO` e almeno una ricerca verificata in un registro ufficiale per ogni tipo richiesto (salvo `not_applicable_search_types`). Nessun campo di registrabilità, distintività, novità, somiglianza, confondibilità o contraffazione; un risultato negativo non prova disponibilità del segno.
