@@ -27,6 +27,7 @@ SUBLICENSING = {"ammesse", "vietate", "con_consenso"}
 BACKGROUND = {"background", "risultati", "misto"}
 SOFTWARE = {"open_source", "proprietario", "misto"}
 EVIDENCE_KINDS = {"contratto", "documento", "registro", "dichiarazione"}
+EVIDENCE_SCOPES = {"integrale", "estratto"}
 PRINCIPAL_CLAUSES = ("exclusivity", "field_of_use", "territory", "term", "sublicensing", "royalty", "exit")
 CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit")
 FORBIDDEN_KEYS = {
@@ -85,6 +86,7 @@ def validate(doc):
         contracts = []
     all_examined = bool(contracts)
     any_contract_examined = False
+    no_full_text = []
 
     seen = set()
     for n, c in enumerate(contracts):
@@ -155,6 +157,11 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: data AAAA, AAAA-MM o AAAA-MM-GG oppure null se non nota")
             if not isinstance(e.get("examined"), bool):
                 errors.append(f"{tag}.evidence: examined deve essere true o false (esaminata o solo citata)")
+            sc = e.get("scope")
+            if sc is not None and sc not in EVIDENCE_SCOPES:
+                errors.append(f"{tag}.evidence.scope: uno tra {sorted(EVIDENCE_SCOPES)} oppure null/assente (assente = estratto)")
+            if sc is not None and e.get("examined") is not True:
+                errors.append(f"{tag}.evidence.scope: solo per un testo esaminato (una dichiarazione o un testo citato non ha scope)")
             if e.get("examined") is True and e.get("kind") in ("contratto", "documento"):
                 examined.append(e)
         if not any(e.get("kind") == "contratto" for e in examined):
@@ -166,9 +173,18 @@ def validate(doc):
             errors.append(f"{tag}: VERIFICATO richiede un contratto o documento esaminato e datato")
         if status == "DICHIARATO" and not any(isinstance(e, dict) and _text(e.get("ref")) for e in evidence):
             errors.append(f"{tag}: DICHIARATO richiede il riferimento alla fonte della dichiarazione")
-        if status == "VERIFICATO" and cl and any(
-                cl.get(f) is None for f in ("exclusivity", "territory", "term")):
-            errors.append(f"{tag}: VERIFICATO con clausole essenziali null (esclusività, territorio, durata): indicare il valore o usare PARZIALE/DA_CONFERMARE")
+        na_list = c.get("not_applicable_clauses") if isinstance(c.get("not_applicable_clauses"), list) else []
+        if status == "VERIFICATO":
+            # VERIFICATO vale per ciò che il testo esaminato dice: almeno una clausola mappata; le clausole assenti
+            # (anche di un estratto) restano null e vanno fra le lacune
+            if not any(cl.get(f) is not None for f in PRINCIPAL_CLAUSES):
+                errors.append(f"{tag}: VERIFICATO richiede almeno una clausola principale mappata dal testo esaminato")
+            elif any(cl.get(f) is None and f not in na_list for f in PRINCIPAL_CLAUSES) and not c.get("gaps"):
+                errors.append(f"{tag}.gaps: un contratto VERIFICATO con clausole principali null (non presenti nel testo esaminato) deve elencarle fra le lacune")
+        if any(e.get("kind") == "contratto" and e.get("scope") == "integrale" for e in examined):
+            pass
+        else:
+            no_full_text.append(tag)
 
         na = c.get("not_applicable_clauses")
         if na is not None and not (isinstance(na, list) and na and all(n in PRINCIPAL_CLAUSES for n in na)
@@ -205,6 +221,8 @@ def validate(doc):
         missing = [f for f in PRINCIPAL_CLAUSES if cl.get(f) is None and f not in na]
         if missing:
             blockers.append(f"{c.get('id')}: outcome COMPLETO incompatibile con clausole principali ignote ({', '.join(missing)}): indicarle o dichiararle in not_applicable_clauses")
+        if c.get("id") in no_full_text or (not isinstance(c.get("id"), str) and no_full_text):
+            blockers.append(f"{c.get('id')}: outcome COMPLETO richiede il testo integrale esaminato (evidence scope integrale): un estratto non esclude altre clausole")
         if c.get("status") == "VERIFICATO" and c.get("gaps"):
             blockers.append(f"{c.get('id')}: outcome COMPLETO incompatibile con lacune aperte del contratto (gaps)")
 

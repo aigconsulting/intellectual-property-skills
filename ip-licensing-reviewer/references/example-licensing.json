@@ -5,7 +5,7 @@
     "territories": ["Italia", "Unione europea"]
   },
   "outcome": "PARZIALE",
-  "outcome_reason": "Solo la licenza di marchio ha un contratto esaminato; gli altri accordi sono dichiarati o in conflitto",
+  "outcome_reason": "Solo la licenza di marchio ha il testo integrale esaminato; la licenza di know-how è un estratto, gli altri accordi sono dichiarati o in conflitto",
   "verification_points": [
     "LIC-03: quale versione contrattuale sia stata sottoscritta (durata 2 o 5 anni): verifica con uno specialista"
   ],
@@ -31,7 +31,7 @@
       },
       "conflicts": [],
       "evidence": [
-        {"ref": "Contratto di licenza di marchio (dato sintetico)", "kind": "contratto", "date": "2026-02-20", "examined": true}
+        {"ref": "Testo integrale del contratto di licenza di marchio, firmato il 2025-06-10, con parti e firme (dato sintetico)", "kind": "contratto", "date": "2025-06-10", "examined": true, "scope": "integrale"}
       ],
       "status": "VERIFICATO",
       "gaps": []
@@ -88,13 +88,42 @@
         {"topic": "durata", "sources": ["Versione 2024-01 (art. 3)", "Versione 2025-09 (art. 3)"]}
       ],
       "evidence": [
-        {"ref": "Versione 2024-01 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true},
-        {"ref": "Versione 2025-09 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true}
+        {"ref": "Versione 2024-01, testo incollato (dato sintetico)", "kind": "contratto", "date": "2024-01", "examined": true, "scope": "integrale"},
+        {"ref": "Versione 2025-09, testo incollato (dato sintetico)", "kind": "contratto", "date": "2025-09", "examined": true, "scope": "integrale"}
       ],
       "status": "CONFLITTO_FONTI",
       "gaps": [
         "Stabilire con le parti quale versione sia stata sottoscritta",
         "Verifica con uno specialista prima di qualsiasi decisione"
+      ]
+    },
+    {
+      "id": "LIC-04",
+      "type": "licenza",
+      "asset_id": null,
+      "licensor": null,
+      "licensee": null,
+      "version": "Contratto firmato il 2025-09-01 (estratto: articoli 2-4)",
+      "background_results": null,
+      "software_kind": null,
+      "clauses": {
+        "exclusivity": "non_esclusiva",
+        "field_of_use": null,
+        "territory": "Italia (art. 3 dell'estratto)",
+        "term": "Tre anni dalla firma (art. 4 dell'estratto)",
+        "sublicensing": null,
+        "royalty": null,
+        "obligations": null,
+        "exit": null
+      },
+      "conflicts": [],
+      "evidence": [
+        {"ref": "Estratto incollato in chat, articoli 2-4 della licenza di know-how firmata il 2025-09-01 (dato sintetico)", "kind": "contratto", "date": "2025-09-01", "examined": true, "scope": "estratto"}
+      ],
+      "status": "VERIFICATO",
+      "gaps": [
+        "Testo integrale non esaminato: campo d'uso, sublicenze, royalty e uscita non presenti nell'estratto",
+        "Parti nominate solo per ruolo nell'estratto"
       ]
     }
   ]

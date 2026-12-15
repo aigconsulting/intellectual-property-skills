@@ -66,9 +66,28 @@ class ValidateLicensing(unittest.TestCase):
             con(a, "LIC-02")["clauses"][f] = None
         self.assertEqual(validate(a), [])
 
-    def test_verified_with_null_essential_clauses_rejected(self):
-        a = sample(); con(a, "LIC-01")["clauses"]["term"] = None
-        self.bad(a, "clausole essenziali null")
+    def test_verified_extract_with_null_clauses_needs_gaps(self):
+        # estratto incollato e datato: VERIFICATO per le clausole che riporta, le altre null fra le lacune (ammesso)
+        a = sample(); self.assertEqual(con(a, "LIC-04")["status"], "VERIFICATO")
+        self.assertEqual(validate(a), [])
+        # rifiutato: clausole null senza lacune
+        con(a, "LIC-04")["gaps"] = []
+        self.bad(a, "deve elencarle fra le lacune")
+        # rifiutato: VERIFICATO senza alcuna clausola mappata
+        a = sample(); c = con(a, "LIC-04")
+        for k in ("exclusivity", "territory", "term"):
+            c["clauses"][k] = None
+        self.bad(a, "almeno una clausola principale mappata")
+
+    def test_extract_blocks_complete_and_scope_values(self):
+        a = self.complete_doc(); e = con(a, "LIC-01")["evidence"][0]; e["scope"] = "estratto"
+        self.bad(a, "richiede il testo integrale esaminato")
+        e.pop("scope")  # scope assente = estratto
+        self.bad(a, "richiede il testo integrale esaminato")
+        e["scope"] = "riassunto"
+        self.bad(a, "evidence.scope")
+        a = sample(); con(a, "LIC-02")["evidence"][0]["scope"] = "integrale"
+        self.bad(a, "solo per un testo esaminato")
 
     def test_forbidden_legal_opinion_keys(self):
         for k in ("parere_legale", "contratto_valido", "conforme", "royalty_congrua"):
@@ -127,7 +146,7 @@ class ValidateLicensing(unittest.TestCase):
         a = self.complete_doc(); con(a, "LIC-01")["clauses"]["obligations"] = None
         self.assertEqual(validate(a), [])
 
-    def test_extract_is_not_verified_and_blocks_complete(self):
+    def test_unverified_contract_blocks_complete(self):
         a = self.complete_doc(); con(a, "LIC-01")["status"] = "DA_CONFERMARE"
         con(a, "LIC-01")["gaps"] = ["Testo integrale"]
         self.bad(a, "richiede contratti VERIFICATO")

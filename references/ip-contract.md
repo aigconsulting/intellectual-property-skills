@@ -2,6 +2,15 @@
 
 Registro: ID asset, descrizione non riservata, categoria, inventore/autore se documentato, titolare dichiarato e verificato distinti, territorio, identificativo pratica/registrazione, fonte, data e stato, licenze, vincoli e verifiche pendenti. Stati: VERIFICATO, DICHIARATO, IPOTESI, MANCANTE, NON_APPLICABILE; non elevare stati per inferenza. Un risultato negativo di ricerca non prova disponibilità, novità o libertà di attuazione. Non riportare scadenze definitive senza fonte e verifica del caso concreto.
 
+## Fonti esaminate e VERIFICATO
+Regola unica per tutte le skill del repo, richiamata dalle SKILL.md:
+- `VERIFICATO` solo per un testo **incollato o allegato**, esaminato e datato (la data è quella del documento: firma, consultazione, esportazione o salvataggio). Vale per ciò che quel testo dice (le clausole, i risultati o i dati presenti nell'estratto), non per ciò che non contiene: un estratto incollato e datato è `VERIFICATO` per i dati che riporta; i dati assenti restano `null` con il motivo fra le lacune, oppure `DA_CONFERMARE`.
+- Un testo incollato è **integrale** solo se l'utente lo dichiara tale o se contiene parti e firme; altrimenti è un **estratto** (anche se l'utente lo chiama «contratto»). Dove la skill lo prevede (`evidence[].scope`), l'estratto impedisce `COMPLETO` perché non esclude altre clausole.
+- Un documento **citato ma non fornito** («il PDF che non riesco ad allegare», «l'addendum che non ti allego», un parere ricevuto) non è esaminato: mai `VERIFICATO`, mai contenuto inventato o dedotto.
+- Una **dichiarazione in chat** è `DICHIARATO` con riferimento al messaggio (`date` = data del messaggio, `examined: false`), mai `VERIFICATO`, anche se l'utente dice di aver letto il documento per intero.
+- Le **scelte e dichiarazioni dell'organizzazione** (obiettivi, territori di interesse, livello di riservatezza, stato di divulgazione, strumenti dichiarati non pertinenti, decisioni) possono restare `DICHIARATO` con riferimento anche con esito `COMPLETO`; i **fatti** (titolarità, registrazioni, clausole, risultati di ricerca, stati giuridici, importi) richiedono `VERIFICATO`.
+- `VERIFICATO` dice che la fonte è stata esaminata e datata, non che il diritto esiste, è valido, è tutelato o è efficace: la risposta lo dice.
+
 ## Esiti
 Regola unica del repo, riportata identica nel passo «Validare» di ogni SKILL.md; ogni skill dice che cosa sono per lei oggetto, fonte e risultato e quali lacune impediscono `COMPLETO`. Implementazione: `scripts/ip_common.py` (`check_outcome`), importato dai cinque validatori. Ordine di precedenza:
 1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre perché mancano dati che l'utente può dare: l'oggetto della scheda (asset, contratto, ambito, segno, asset da proteggere) non è identificato e non è citata né dichiarata alcuna fonte da esaminare. Vale anche per una richiesta `NON_APPLICABILE` e per una richiesta rifiutata senza altri dati.
