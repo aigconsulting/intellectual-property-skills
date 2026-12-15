@@ -1,6 +1,24 @@
 # Contratto di analisi IP
 
-Registro: ID asset, descrizione non riservata, categoria, inventore/autore se documentato, titolare dichiarato e verificato distinti, territorio, identificativo pratica/registrazione, fonte, data e stato, licenze, vincoli e verifiche pendenti. Stati: VERIFICATO, DICHIARATO, IPOTESI, MANCANTE, NON_APPLICABILE; non elevare stati per inferenza. Un risultato negativo di ricerca non prova disponibilità, novità o libertà di attuazione. Non riportare scadenze definitive senza fonte e verifica del caso concreto.
+Registro: ID asset, descrizione non riservata, categoria, inventore/autore se documentato, titolare dichiarato e verificato distinti, territorio, identificativo pratica/registrazione, fonte, data e stato, licenze, vincoli e verifiche pendenti. Stati: i dieci del vocabolario comune elencati sotto («Stati»); non elevare stati per inferenza. Un risultato negativo di ricerca non prova disponibilità, novità o libertà di attuazione. Non riportare scadenze definitive senza fonte e verifica del caso concreto.
+
+## Stati
+Vocabolario comune di skills-core (commit 63b2779, controllato in CI con `check_status_vocabulary.py --strict`), copiato qui perché le skill non dipendano da un collegamento esterno. Gli stessi dieci stati sono accettati da tutti i validatori (`scripts/ip_common.py`, `STATUSES`).
+
+| Stato | Significato nelle schede IP |
+|---|---|
+| `VERIFICATO` | Confermato su un testo incollato o allegato, esaminato e datato, per i soli dati che riporta (vedi «Fonti esaminate e VERIFICATO»). Non attesta che il diritto esista, sia valido o tutelato |
+| `DICHIARATO` | Fornito dall'utente o dall'azienda (in chat o a voce), non riscontrato su un documento; sempre con riferimento al messaggio |
+| `DA_CONFERMARE` | Non ancora controllato o riferito in modo che serve una verifica prima dell'uso (per esempio due versioni riferite solo in chat, un disaccordo senza testo) |
+| `NON_VERIFICABILE` | Verifica tentata ma impossibile (fonte inaccessibile); non equivale a «nessuna modifica» |
+| `CONFLITTO_FONTI` | Fonti in contrasto non risolto: almeno un testo esaminato contro un secondo testo o una dichiarazione (regole per skill); il valore conteso resta `null` |
+| `IPOTESI` | Assunzione di lavoro dichiarata (per esempio un'opzione plausibile non verificata, un asset ipotizzato) |
+| `PROPOSTA` | Elemento messo sul tavolo dall'agente per la valutazione dell'utente, non approvato e non raccomandato |
+| `DECISIONE_APPROVATA` | Scelta approvata esplicitamente dall'utente, con riferimento a chi e quando |
+| `MANCANTE` | Dato o fonte richiesti e assenti (per esempio una ricerca prevista e non eseguita); non vale zero |
+| `NON_APPLICABILE` | Non pertinente, con motivazione |
+
+Ogni stato diverso da `VERIFICATO` e `NON_APPLICABILE` va accompagnato dalle lacune (il dato o la fonte che lo risolverebbe). Gli esiti dell'intera scheda sono `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI`, `BLOCCATO_DA_FONTI` (vedi «Esiti»).
 
 ## Fonti esaminate e VERIFICATO
 Regola unica per tutte le skill del repo, richiamata dalle SKILL.md:

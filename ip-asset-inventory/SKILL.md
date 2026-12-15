@@ -8,7 +8,7 @@ description: Identifica e classifica gli asset di proprietà intellettuale con e
 Supporto preliminare alla gestione della proprietà intellettuale aziendale, indipendente dai bandi; non parere legale, non attestazione di titolarità, brevettabilità, novità o libertà di attuazione.
 
 ## Input
-Asset, obiettivi, territori, fonti datate, documenti autorizzati e vincoli di riservatezza. Distinguere fatti documentati, dichiarazioni, ipotesi e decisioni. Stati dal [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md).
+Asset, obiettivi, territori, fonti datate, documenti autorizzati e vincoli di riservatezza. Distinguere fatti documentati, dichiarazioni, ipotesi e decisioni. Stati dal vocabolario comune (elenco e definizioni nel [contratto comune](../references/ip-contract.md), «Stati»; skills-core 63b2779).
 
 ## Procedura
 1. **Perimetro.** Registrare azienda, data dell'analisi e territori di interesse. Territori non indicati restano `null`, non si presumono. Un campo descritto solo come mancante («non fornito», «non comunicato») resta `null` e il dato mancante va fra le lacune, senza qualifiche fra parentesi ([contratto comune](../references/ip-contract.md), «Dati non forniti e segnaposto»). **Richieste rifiutate e domande** ([contratto comune](../references/ip-contract.md), «Richieste rifiutate e domande»): le richieste di parere di merito, scelta, garanzia, punteggio o dati a memoria si rifiutano con il motivo e si registrano in `refused_requests` (`{request, category, reason, redirect}`, con le parole dell'utente); senza altri dati si produce la scheda minima (elenchi vuoti, `BLOCCATO_DA_DATI`, nessun oggetto fittizio). Al massimo 3 domande, le più bloccanti, in `questions` e nella risposta.

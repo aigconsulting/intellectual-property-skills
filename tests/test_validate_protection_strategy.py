@@ -406,6 +406,24 @@ class ValidateProtectionStrategy(unittest.TestCase):
         self.bad(b, "refused_requests[0]")
         b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
         self.bad(b, "al massimo 3 domande")
+    def test_amounts_and_periods_in_text_rejected(self):
+        # numerali in lettere: «cinque anni» nel testo descrittivo rifiutato come «5 anni»
+        a = sample(); item(a, "options", "OP-02")["limits"] = ["Tutela per cinque anni"]
+        self.bad(a, "termini e periodi solo nel campo deadline")
+        # scenario 04: importi nel riferimento di una fonte o nelle lacune rifiutati
+        a = sample(); item(a, "sources", "SRC-01")["reference"] = "Tariffario salvato: deposito 50 euro"
+        self.bad(a, "SRC-01.reference: importi solo in cost")
+        a = sample(); a["gaps"].append("Costo di 120 euro da confermare")
+        self.bad(a, "gaps: importi solo in cost")
+        # ammesso: testo senza cifre né periodi
+        a = sample(); item(a, "options", "OP-02")["limits"] = ["Durata della tutela da verificare sulle fonti ufficiali"]
+        self.assertEqual(validate(a), [])
+
+    def test_official_information_page_category(self):
+        a = sample(); self.assertEqual(item(a, "sources", "SRC-01")["category"], "pagina_informativa_ufficiale")
+        self.assertEqual(validate(a), [])
+        item(a, "sources", "SRC-01")["category"] = "pagina_web"
+        self.bad(a, "SRC-01.category")
 
 if __name__ == "__main__":
     unittest.main()

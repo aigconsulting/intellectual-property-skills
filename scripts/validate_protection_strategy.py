@@ -25,7 +25,7 @@ STATUSES = ic.STATUSES
 OUTCOMES = ic.OUTCOMES
 INSTRUMENTS = {"brevetto", "marchio", "design", "diritto_autore", "segreto", "contrattuale", "altro"}
 REQUIRED_INSTRUMENTS = ("brevetto", "marchio", "design", "diritto_autore", "segreto", "contrattuale")
-SOURCE_CATEGORIES = {"registro_ufficiale", "normativa_ufficiale", "tariffario_ufficiale", "documento_azienda",
+SOURCE_CATEGORIES = {"registro_ufficiale", "pagina_informativa_ufficiale", "normativa_ufficiale", "tariffario_ufficiale", "documento_azienda",
                      "contratto", "dichiarazione", "altro"}
 DISCLOSURE_STATUSES = {"nessuna", "avvenuta", "pianificata"}
 PERIOD_UNITS = {"giorni", "mesi", "anni"}
@@ -41,7 +41,9 @@ SRC_ID = re.compile(r"^SRC-\d{2,}$")
 OPT_ID = re.compile(r"^OP-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
 AMOUNT_RE = re.compile(r"(€\s*\d|\d[\d.,]*\s*(€|eur\b|euro\b|usd\b|\$))", re.I)
-PERIOD_RE = re.compile(r"\b\d+\s*(giorni|mesi|anni|settimane)\b", re.I)
+NUM_WORDS = (r"un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|quindici|diciotto|venti|"
+             r"ventiquattro|trenta|trentasei|quaranta|cinquanta|sessanta|novanta|cento")
+PERIOD_RE = re.compile(r"\b(?:\d+|" + NUM_WORDS + r")\s*(giorni|giorno|mesi|mese|anni|anno|settimane|settimana)\b", re.I)
 STATUS_LIST = ic.STATUS_LIST
 
 
@@ -172,6 +174,11 @@ def validate(doc):
                 errors.append(f"{tag}: DICHIARATO richiede il riferimento alla dichiarazione (messaggio e data)")
             if s.get("examined") is True:
                 errors.append(f"{tag}: una fonte dichiarata non è esaminata (examined false); se esaminata usare VERIFICATO")
+        for fld in ("reference", "gaps"):
+            vals = s.get(fld)
+            for t in ([vals] if isinstance(vals, str) else (vals if isinstance(vals, list) else [])):
+                if isinstance(t, str) and AMOUNT_RE.search(t):
+                    errors.append(f"{tag}.{fld}: importi solo in cost o in conflicts[].values, con fonte (non nel testo)")
         if status != "VERIFICATO":
             gaps = s.get("gaps")
             if not (isinstance(gaps, list) and gaps and all(_text(g) for g in gaps)):
@@ -213,7 +220,7 @@ def validate(doc):
         for f in ("prerequisites", "assumptions", "limits", "territories"):
             if not _text_list_or_null(o.get(f)):
                 errors.append(f"{tag}.{f}: elenco di testi oppure null se non noti")
-        for f in ("description", "prerequisites", "assumptions", "limits"):
+        for f in ("description", "prerequisites", "assumptions", "limits", "gaps", "na_reason"):
             val = o.get(f)
             for t in ([val] if isinstance(val, str) else (val if isinstance(val, list) else [])):
                 if isinstance(t, str) and AMOUNT_RE.search(t):
@@ -349,6 +356,9 @@ def validate(doc):
             covered.add(inst)
 
     sg = doc.get("gaps")
+    for t in (sg if isinstance(sg, list) else []):
+        if isinstance(t, str) and AMOUNT_RE.search(t):
+            errors.append("gaps: importi solo in cost o in conflicts[].values, con fonte (non nel testo)")
     if not (isinstance(sg, list) and all(_text(g) for g in sg)):
         errors.append("gaps: elenco di testi richiesto (lacune della scheda)")
         sg = []

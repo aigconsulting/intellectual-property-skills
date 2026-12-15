@@ -2,7 +2,7 @@
 
 1. **Perimetro**: azienda, asset collegato (`IP-nn` o `null`), descrizione non riservata, obiettivi, territori, stato di divulgazione (`nessuna`, `avvenuta`, `pianificata` o `null`) con data e riferimento, data analisi.
 2. **Esito**: `COMPLETO`, `PARZIALE`, `BLOCCATO_DA_DATI` o `BLOCCATO_DA_FONTI`, con motivo (obbligatorio se non `COMPLETO`), secondo la precedenza unica del [contratto comune](../../references/ip-contract.md) («Esiti») e le lacune che impediscono `COMPLETO` elencate in SKILL.md.
-3. **Fonti** (`SRC-nn`): categoria, nome, riferimento, data, esaminata sì/no, stato (sigle del [vocabolario comune](https://github.com/aigconsulting/skills-core/blob/main/status-vocabulary.md)), lacune.
+3. **Fonti** (`SRC-nn`): categoria (`pagina_informativa_ufficiale` per le pagine degli uffici, `registro_ufficiale` per i registri), nome, riferimento, data, esaminata sì/no, stato (sigle del vocabolario comune: [contratto comune](../../references/ip-contract.md), «Stati»), lacune.
 4. **Opzioni a confronto** (`OP-nn`): strumento (`brevetto`, `marchio`, `design`, `diritto_autore`, `segreto`, `contrattuale`, `altro`), descrizione, territori, requisiti da verificare, ipotesi, limiti, costo (importo, valuta, fonte), termine (data o periodo, fonte, sempre da confermare), fonti, conflitti (con gli importi per fonte in `values`), stato, lacune. Nessuna raccomandazione, nessuna classifica.
 5. **Lacune** (`gaps`): ciò che manca per un confronto completo.
 6. **Punti da verificare** (`verification_points`): valutazioni da sottoporre a un consulente in proprietà industriale.
