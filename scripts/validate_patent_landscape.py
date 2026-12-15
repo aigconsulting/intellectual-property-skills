@@ -25,7 +25,7 @@ OUTCOMES = ic.OUTCOMES
 DB_CATEGORIES = {"brevetti_ufficiale", "brevetti_commerciale", "letteratura_non_brevettuale",
                  "registro_stato_giuridico", "altro"}
 REQUIRED_CATEGORIES = ("brevetti_ufficiale", "letteratura_non_brevettuale")
-DOC_KINDS = {"famiglia", "documento"}
+DOC_KINDS = {"famiglia", "documento", "letteratura"}
 EVIDENCE_KINDS = {"documento", "registro", "dichiarazione"}
 CONFLICT_TOPICS = {"legal_status", "applicant", "publication_date", "family_id"}
 FORBIDDEN_KEYS = {
@@ -115,6 +115,7 @@ def validate(doc):
     elif not dbs and not (blocked and _text(doc.get("outcome_reason"))):
         errors.append("databases: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessuna ricerca segnaposto)")
     db_ids = set()
+    db_cat = {}
     verified_dbs = []
     all_dbs_verified = bool(dbs)
     for n, d in enumerate(dbs):
@@ -129,6 +130,7 @@ def validate(doc):
         elif did in db_ids:
             errors.append(f"{tag}: id duplicato")
         db_ids.add(did)
+        db_cat[did] = d.get("category")
         status = d.get("status")
         if d.get("category") not in DB_CATEGORIES:
             errors.append(f"{tag}.category: uno tra {sorted(DB_CATEGORIES)}")
@@ -252,10 +254,19 @@ def validate(doc):
         if status == "CONFLITTO_FONTI":
             if len({e["ref"] for e in examined}) < 2:
                 errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno due fonti documentali distinte esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
+        if p.get("kind") == "letteratura":
+            for f in ("applicant", "family_id", "legal_status"):
+                if p.get(f) is not None:
+                    errors.append(f"{tag}.{f}: un documento di letteratura non brevettuale non ha {f} (null)")
         if status == "VERIFICATO":
             if not any(e.get("date") is not None for e in examined):
                 errors.append(f"{tag}: VERIFICATO richiede una fonte esaminata (examined true) e datata")
-            if ident is None:
+            if p.get("kind") == "letteratura":
+                if p.get("title") is None:
+                    errors.append(f"{tag}: un documento di letteratura VERIFICATO richiede title (riferimento come riportato dalla fonte)")
+                if not any(x in db_ids and db_cat.get(x) == "letteratura_non_brevettuale" for x in found):
+                    errors.append(f"{tag}: un documento di letteratura VERIFICATO richiede found_in verso una ricerca di categoria letteratura_non_brevettuale")
+            elif ident is None:
                 errors.append(f"{tag}: VERIFICATO richiede identifier (numero di pubblicazione o di famiglia dalla fonte)")
             if not any(x in db_ids for x in found):
                 errors.append(f"{tag}: VERIFICATO richiede found_in con almeno una ricerca elencata")

@@ -12,7 +12,7 @@
     "as_of": "2026-03-01"
   },
   "outcome": "PARZIALE",
-  "outcome_reason": "Una sola ricerca testuale verificata in un registro ufficiale; nessuna ricerca per titolare; un prodotto con classe solo dichiarata; un risultato citato ma non fornito",
+  "outcome_reason": "Ricerca testuale verificata solo nel registro UE: Italia senza ricerca nel registro nazionale; un prodotto con classe solo dichiarata; un risultato citato ma non fornito",
   "searches": [
     {
       "id": "RS-01",

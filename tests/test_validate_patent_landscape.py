@@ -297,6 +297,28 @@ class ValidatePatentLandscape(unittest.TestCase):
         a = self.blocked_declared(); a["search_gaps"] = []
         self.bad(a, "search_gaps")
 
+    def test_literature_document(self):
+        # scenario 10: risultato di letteratura senza identificativo registrato come documento VERIFICATO
+        a = complete()
+        a["documents"].append({
+            "id": "PD-02", "kind": "letteratura", "identifier": None,
+            "title": "Articolo di rassegna sul confezionamento in atmosfera modificata (sintetico)",
+            "applicant": None, "family_id": None, "publication_date": "2024", "legal_status": None,
+            "legal_status_date": None, "found_in": ["DB-02"], "conflicts": [],
+            "evidence": [{"ref": "Esportazione allegata (sintetico)", "kind": "documento", "date": "2026-02-27", "examined": True}],
+            "status": "VERIFICATO", "gaps": []})
+        self.assertEqual(validate(a), [])
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["found_in"] = ["DB-01"]
+        self.bad(b, "categoria letteratura_non_brevettuale")
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["title"] = None
+        self.bad(b, "richiede title")
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["legal_status"] = "in vigore"
+        item(b, "documents", "PD-02")["legal_status_date"] = "2026-02-27"
+        self.bad(b, "non ha legal_status")
+        # un documento brevettuale resta senza deroga: identifier obbligatorio per VERIFICATO
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["kind"] = "documento"
+        self.bad(b, "VERIFICATO richiede identifier")
+
 
 if __name__ == "__main__":
     unittest.main()

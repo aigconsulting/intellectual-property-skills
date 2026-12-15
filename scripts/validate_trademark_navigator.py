@@ -442,6 +442,16 @@ def validate(doc):
     missing = [t for t in required if t not in covered and t not in (na_types or [])]
     if missing:
         blockers.append(f"outcome COMPLETO incompatibile con tipi di ricerca non eseguiti in un registro ufficiale ({', '.join(missing)}): eseguirli o dichiararli in not_applicable_search_types")
+    # copertura per territorio: per ogni territorio di interesse almeno una ricerca verificata in un registro ufficiale
+    # di un tipo richiesto (testuale per il marchio, figurativa per il design), con territory scritto come in context
+    base_types = [t for t in required if t not in (na_types or [])] or list(SEARCH_TYPES)
+    terr_cov = {d.get("territory").strip().lower() for d in verified_searches
+                if d.get("category") in OFFICIAL_REGISTERS and d.get("search_type") in base_types
+                and isinstance(d.get("territory"), str)}
+    uncovered = [t for t in (ctx.get("territories") or []) if isinstance(t, str) and t.strip().lower() not in terr_cov]
+    if uncovered and required:
+        blockers.append(f"outcome COMPLETO incompatibile con territori senza una ricerca verificata in un registro ufficiale ({', '.join(uncovered)}): "
+                        "per ogni territorio di context.territories serve una ricerca del tipo richiesto con lo stesso territory")
     disc_result = any(isinstance(v, dict) and v.get("status") == "VERIFICATO" for v in discs)
     has_object = scope_status is None and (ctx.get("sign_text") is not None or ctx.get("design_features") is not None)
     cited = bool(results) or bool(discs) or any(isinstance(d, dict) and d.get("status") != "MANCANTE" for d in searches)

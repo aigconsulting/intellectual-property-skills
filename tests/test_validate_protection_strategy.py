@@ -328,6 +328,16 @@ class ValidateProtectionStrategy(unittest.TestCase):
         a = sample(); a["options"][0]["id"] = "OPZ-1"
         self.bad(a, "OP-nn")
 
+    def test_costs_and_terms_not_required_for_complete(self):
+        # scenario 10: nessuna fonte riporta costi e termini -> null, COMPLETO resta ammesso
+        a = complete()
+        for o in a["options"]:
+            self.assertIsNone(o["cost"]["amount"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: un importo senza fonte elencata
+        o = a["options"][0]; o["cost"] = {"amount": 100, "currency": "EUR", "source_ref": None}
+        self.bad(a, "nessun importo a memoria")
+
 
 if __name__ == "__main__":
     unittest.main()
