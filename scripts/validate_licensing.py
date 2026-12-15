@@ -43,7 +43,7 @@ _full_date = ic.full_date
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != ""
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -68,6 +68,7 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):

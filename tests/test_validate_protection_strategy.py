@@ -374,6 +374,13 @@ class ValidateProtectionStrategy(unittest.TestCase):
         a = sample(); a["context"]["redirect_to"] = "ip-licensing-reviewer"
         self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
 
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        # scenari 02, 06, 08: descrizione con sola qualifica di assenza fra parentesi
+        for v in ("Processo (descrizione non fornita)", "Idea per un nuovo prodotto (contenuto non comunicato)"):
+            a = sample(); a["context"]["asset_description"] = v
+            self.bad(a, "qualifica di assenza fra parentesi")
+        a = sample(); a["context"]["asset_description"] = "Processo di confezionamento (dato sintetico)"
+        self.assertEqual(validate(a), [])
 
 if __name__ == "__main__":
     unittest.main()

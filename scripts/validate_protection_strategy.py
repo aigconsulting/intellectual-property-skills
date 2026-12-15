@@ -37,10 +37,6 @@ FORBIDDEN_KEYS = {
     "registrabilita", "registrability", "novita", "novelty", "liberta_di_operare", "freedom_to_operate", "fto",
     "rischio_contraffazione", "infringement", "parere_legale", "validita", "valutazione", "conclusione",
 }
-PLACEHOLDERS = {
-    "non indicato", "non indicata", "n.d.", "nd", "n/a", "na", "n.a.", "tbd", "da definire", "ignoto",
-    "ignota", "unknown", "-", "--", "—", "?", "null", "none", "nessuno", "non noto", "non nota",
-}
 SRC_ID = re.compile(r"^SRC-\d{2,}$")
 OPT_ID = re.compile(r"^OP-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
@@ -50,7 +46,7 @@ STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != "" and v.strip().lower() not in PLACEHOLDERS
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -87,6 +83,7 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):

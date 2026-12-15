@@ -43,10 +43,6 @@ FORBIDDEN_KEYS = {
     "parere_legale", "validita", "valutazione", "conclusione", "garanzia", "guarantee", "raccomandazione",
     "recommendation", "probabilita", "punteggio", "score", "ranking",
 }
-PLACEHOLDERS = {
-    "non indicato", "non indicata", "n.d.", "nd", "n/a", "na", "n.a.", "tbd", "da definire", "ignoto",
-    "ignota", "unknown", "-", "--", "—", "?", "null", "none", "nessuno", "non noto", "non nota",
-}
 RS_ID = re.compile(r"^RS-\d{2,}$")
 GS_ID = re.compile(r"^GS-\d{2,}$")
 TM_ID = re.compile(r"^TM-\d{2,}$")
@@ -56,7 +52,7 @@ STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != "" and v.strip().lower() not in PLACEHOLDERS
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -93,6 +89,7 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):

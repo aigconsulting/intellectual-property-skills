@@ -261,6 +261,12 @@ class ValidateLicensing(unittest.TestCase):
         self.bad(a, "clauses.consideration")
         a = sample(); con(a, "LIC-04")["clauses"]["term_start"] = ""
         self.bad(a, "clauses.term_start")
+    def test_placeholders_rejected(self):
+        for ph in ("n.d.", "non indicato", "N/A"):
+            a = sample(); con(a, "LIC-01")["licensee"] = ph
+            self.bad(a, "LIC-01.licensee")
+        a = sample(); con(a, "LIC-01")["licensor"] = "Licenziante (nome non indicato)"
+        self.bad(a, "qualifica di assenza fra parentesi")
 
 if __name__ == "__main__":
     unittest.main()

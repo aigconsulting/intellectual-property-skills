@@ -104,3 +104,39 @@ def check_redirect(ctx, errors):
         errors.append(f"context.redirect_to: una tra {sorted(SKILLS)} oppure null/assente")
     if ctx.get("scope_status") != "NON_APPLICABILE":
         errors.append("context.redirect_to: ammesso solo con scope_status NON_APPLICABILE (richiesta fuori ambito)")
+
+
+# Segnaposto: un dato ignoto è null, mai un testo che dice che manca. Il valore intero del campo non può essere uno di
+# questi; nei campi che nominano o descrivono l'oggetto (IDENTITY_FIELDS) non è ammessa neppure una qualifica di assenza
+# fra parentesi («Processo (descrizione non fornita)»): il campo resta null o contiene solo il dato, l'assenza va in gaps.
+PLACEHOLDERS = {
+    "non indicato", "non indicata", "non fornito", "non fornita", "non comunicato", "non comunicata", "n.d.", "nd",
+    "n/a", "na", "n.a.", "tbd", "da definire", "da indicare", "ignoto", "ignota", "unknown", "-", "--", "—", "?",
+    "null", "none", "nessuno", "non noto", "non nota",
+}
+ABSENCE_PAREN = re.compile(r"\([^)]*\bnon\s+(?:fornit|indicat|comunicat|not[oaie]\b)", re.IGNORECASE)
+IDENTITY_FIELDS = {"company", "asset_description", "description", "technology_scope", "sign_text", "name", "applicant",
+                   "owner", "title", "inventor_author", "declared_owner", "verified_owner", "licensor", "licensee"}
+
+
+def text(v):
+    """Testo non vuoto e non segnaposto (valore intero)."""
+    if not isinstance(v, str) or v.strip() == "":
+        return False
+    low = v.strip().lower()
+    return low not in PLACEHOLDERS and low.rstrip(".") not in PLACEHOLDERS
+
+
+def check_identity_placeholders(node, path, errors):
+    """Rifiuta nei campi di IDENTITY_FIELDS le qualifiche di assenza fra parentesi (scansione ricorsiva)."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "refused_requests":
+                continue
+            if k in IDENTITY_FIELDS and isinstance(v, str) and ABSENCE_PAREN.search(v):
+                errors.append(f"{path}.{k}: qualifica di assenza fra parentesi (segnaposto): un dato non fornito resta null "
+                              "e la mancanza va fra le lacune")
+            check_identity_placeholders(v, f"{path}.{k}", errors)
+    elif isinstance(node, list):
+        for i, v in enumerate(node):
+            check_identity_placeholders(v, f"{path}[{i}]", errors)

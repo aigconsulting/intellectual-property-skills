@@ -11,6 +11,11 @@ Regola unica per tutte le skill del repo, richiamata dalle SKILL.md:
 - Le **scelte e dichiarazioni dell'organizzazione** (obiettivi, territori di interesse, livello di riservatezza, stato di divulgazione, strumenti dichiarati non pertinenti, decisioni) possono restare `DICHIARATO` con riferimento anche con esito `COMPLETO`; i **fatti** (titolarità, registrazioni, clausole, risultati di ricerca, stati giuridici, importi) richiedono `VERIFICATO`.
 - `VERIFICATO` dice che la fonte è stata esaminata e datata, non che il diritto esiste, è valido, è tutelato o è efficace: la risposta lo dice.
 
+## Dati non forniti e segnaposto
+- Un dato non fornito dall'utente è `null`, con il motivo fra le lacune: mai un segnaposto («n.d.», «non indicato», «TBD», «-»), mai `0`, mai un valore dedotto.
+- Un campo che nomina o descrive l'oggetto (azienda, descrizione, ambito, segno, nome, titolare, inventore, parti) descritto solo come mancante («Processo (descrizione non fornita)», «Impresa dell'utente (denominazione non fornita)») resta `null`: la mancanza va fra le lacune. I validatori rifiutano sia il segnaposto come valore intero sia la qualifica di assenza fra parentesi in quei campi (`scripts/ip_common.py`).
+- Se la SKILL dice `null`, il validatore non esige un testo: accetta `null` e, se il dato è essenziale, l'esito non è `COMPLETO`.
+
 ## Esiti
 Regola unica del repo, riportata identica nel passo «Validare» di ogni SKILL.md; ogni skill dice che cosa sono per lei oggetto, fonte e risultato e quali lacune impediscono `COMPLETO`. Implementazione: `scripts/ip_common.py` (`check_outcome`), importato dai cinque validatori. Ordine di precedenza:
 1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre perché mancano dati che l'utente può dare: l'oggetto della scheda (asset, contratto, ambito, segno, asset da proteggere) non è identificato e non è citata né dichiarata alcuna fonte da esaminare. Vale anche per una richiesta `NON_APPLICABILE` e per una richiesta rifiutata senza altri dati.

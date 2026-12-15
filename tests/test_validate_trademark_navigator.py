@@ -390,6 +390,9 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         self.assertEqual(validate(a), [])
         a["context"]["redirect_to"] = "brevetti"
         self.bad(a, "context.redirect_to")
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        a = sample(); item(a, "results", "TM-01")["owner"] = "Titolare (non indicato nell'esportazione)"
+        self.bad(a, "qualifica di assenza fra parentesi")
 
 if __name__ == "__main__":
     unittest.main()

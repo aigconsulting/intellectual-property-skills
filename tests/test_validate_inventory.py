@@ -163,6 +163,18 @@ class ValidateInventory(unittest.TestCase):
         self.bad(a, "transfers")
         a = sample(); asset(a, "IP-05")["transfers"][0]["date"] = "2025-13"
         self.bad(a, "transfers")
+    def test_placeholders_rejected(self):
+        # scenario 02: titolare dichiarato con qualifica di assenza fra parentesi (segnaposto) rifiutato
+        a = sample(); asset(a, "IP-02")["declared_owner"] = "Impresa dell'utente (dichiarato; denominazione non fornita)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+        # ammesso: testo fisso «azienda dell'utente» per un asset presentato come proprio senza denominazione
+        a = sample(); asset(a, "IP-02")["declared_owner"] = "azienda dell'utente"
+        self.assertEqual(validate(a), [])
+        for ph in ("n.d.", "non indicato", "TBD", "-"):
+            a = sample(); asset(a, "IP-02")["inventor_author"] = ph
+            self.bad(a, "IP-02.inventor_author")
+        a = sample(); asset(a, "IP-02")["description"] = "Marchio (segno non fornito)"
+        self.bad(a, "description: qualifica di assenza")
 
 if __name__ == "__main__":
     unittest.main()

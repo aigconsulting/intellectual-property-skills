@@ -347,6 +347,11 @@ class ValidatePatentLandscape(unittest.TestCase):
         self.assertEqual(validate(a), [])
         a = sample(); a["context"]["redirect_to"] = "ip-trademark-design-navigator"
         self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        a = sample(); a["context"]["technology_scope"] = "Confezionamento (ambito non indicato dall'utente)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+        a = sample(); item(a, "databases", "DB-01")["name"] = "Banca dati A (nome non noto)"
+        self.bad(a, "qualifica di assenza fra parentesi")
 
 if __name__ == "__main__":
     unittest.main()
