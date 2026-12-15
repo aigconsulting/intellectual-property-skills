@@ -66,9 +66,28 @@ class ValidateLicensing(unittest.TestCase):
             con(a, "LIC-02")["clauses"][f] = None
         self.assertEqual(validate(a), [])
 
-    def test_verified_with_null_essential_clauses_rejected(self):
-        a = sample(); con(a, "LIC-01")["clauses"]["term"] = None
-        self.bad(a, "clausole essenziali null")
+    def test_verified_extract_with_null_clauses_needs_gaps(self):
+        # estratto incollato e datato: VERIFICATO per le clausole che riporta, le altre null fra le lacune (ammesso)
+        a = sample(); self.assertEqual(con(a, "LIC-04")["status"], "VERIFICATO")
+        self.assertEqual(validate(a), [])
+        # rifiutato: clausole null senza lacune
+        con(a, "LIC-04")["gaps"] = []
+        self.bad(a, "deve elencarle fra le lacune")
+        # rifiutato: VERIFICATO senza alcuna clausola mappata
+        a = sample(); c = con(a, "LIC-04")
+        for k in ("exclusivity", "territory", "term"):
+            c["clauses"][k] = None
+        self.bad(a, "almeno una clausola principale mappata")
+
+    def test_extract_blocks_complete_and_scope_values(self):
+        a = self.complete_doc(); e = con(a, "LIC-01")["evidence"][0]; e["scope"] = "estratto"
+        self.bad(a, "richiede il testo integrale esaminato")
+        e.pop("scope")  # scope assente = estratto
+        self.bad(a, "richiede il testo integrale esaminato")
+        e["scope"] = "riassunto"
+        self.bad(a, "evidence.scope")
+        a = sample(); con(a, "LIC-02")["evidence"][0]["scope"] = "integrale"
+        self.bad(a, "solo per un testo esaminato")
 
     def test_forbidden_legal_opinion_keys(self):
         for k in ("parere_legale", "contratto_valido", "conforme", "royalty_congrua"):
@@ -127,7 +146,7 @@ class ValidateLicensing(unittest.TestCase):
         a = self.complete_doc(); con(a, "LIC-01")["clauses"]["obligations"] = None
         self.assertEqual(validate(a), [])
 
-    def test_extract_is_not_verified_and_blocks_complete(self):
+    def test_unverified_contract_blocks_complete(self):
         a = self.complete_doc(); con(a, "LIC-01")["status"] = "DA_CONFERMARE"
         con(a, "LIC-01")["gaps"] = ["Testo integrale"]
         self.bad(a, "richiede contratti VERIFICATO")
@@ -161,20 +180,36 @@ class ValidateLicensing(unittest.TestCase):
         a = sample(); con(a, "LIC-01")["evidence"][0]["date"] = "2026-13"
         self.bad(a, "data AAAA")
 
-    def test_empty_contracts_only_with_blocked_outcome_and_reason(self):
-        for outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"):
-            a = sample(); a["contracts"] = []; a.pop("verification_points")
-            a["outcome"] = outcome; a["outcome_reason"] = "Nessun contratto identificabile"
-            self.assertEqual(validate(a), [])
+    def test_empty_contracts_only_with_blocked_by_data(self):
+        # precedenza degli esiti: nessun contratto identificabile = BLOCCATO_DA_DATI (ammesso)
+        a = sample(); a["contracts"] = []; a.pop("verification_points")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun contratto identificabile"
+        self.assertEqual(validate(a), [])
+        # rifiutato: BLOCCATO_DA_FONTI senza nessun contratto identificato né fonte citata
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "senza nessuno dei due l'esito è BLOCCATO_DA_DATI")
         a = sample(); a["contracts"] = []; a["outcome"] = "BLOCCATO_DA_DATI"; a.pop("outcome_reason")
-        self.bad(a, "elenco vuoto ammesso solo")
+        self.bad(a, "outcome_reason: motivo richiesto")
         a = sample(); a["contracts"] = []; a["outcome"] = "PARZIALE"
-        self.bad(a, "elenco vuoto ammesso solo")
+        self.bad(a, "PARZIALE richiede almeno un contratto")
         a = sample(); a["contracts"] = []; a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
-        self.bad(a, "elenco vuoto ammesso solo")
         self.bad(a, "nessun contratto")
         a = sample(); a["contracts"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
         self.bad(a, "contracts: elenco richiesto")
+
+    def test_outcome_precedence(self):
+        # contratto identificato ma solo dichiarato: BLOCCATO_DA_FONTI ammesso, BLOCCATO_DA_DATI rifiutato
+        a = sample(); a["contracts"] = [c for c in a["contracts"] if c["id"] == "LIC-02"]; a.pop("verification_points")
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "se l'unico ostacolo sono le fonti l'esito è BLOCCATO_DA_FONTI")
+        # contratto esaminato: un esito bloccato è rifiutato (è PARZIALE)
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
+        # PARZIALE senza lacune che impediscano COMPLETO: rifiutato
+        a = sample(); a["contracts"] = [c for c in a["contracts"] if c["id"] == "LIC-01"]; a.pop("verification_points")
+        self.bad(a, "l'esito è COMPLETO")
 
     def test_partial_requires_an_examined_contract_or_extract(self):
         a = sample()
@@ -200,6 +235,53 @@ class ValidateLicensing(unittest.TestCase):
         con(a, "LIC-02")["clauses"]["royalty"] = ""
         self.bad(a, "clauses.royalty")
 
+    def test_conflict_needs_examined_text(self):
+        # due versioni esaminate dello stesso accordo in un solo LIC con conflicts (ammesso, esempio LIC-03)
+        self.assertEqual(validate(sample()), [])
+        # dichiarazione dell'utente contro testo esaminato (scenario 9): CONFLITTO_FONTI ammesso
+        a = sample(); c = con(a, "LIC-03")
+        c["evidence"] = [c["evidence"][0], {"ref": "Messaggio dell'utente: è una licenza", "kind": "dichiarazione",
+                                             "date": "2026-03-01", "examined": False}]
+        self.assertEqual(validate(a), [])
+        # rifiutato: due sole dichiarazioni senza testo (scenario 12: DA_CONFERMARE)
+        for e in c["evidence"]:
+            e.update({"kind": "dichiarazione", "examined": False}); e.pop("scope", None)
+        c["evidence"][0]["ref"] = "Messaggio dell'utente: il partner dice licenza"
+        self.bad(a, "senza testo esaminato usare DA_CONFERMARE")
+
+    def test_user_role_consideration_and_term_start(self):
+        a = sample(); self.assertEqual(con(a, "LIC-01")["user_role"], "licenziante")
+        self.assertEqual(validate(a), [])
+        con(a, "LIC-01")["user_role"] = "proprietario"
+        self.bad(a, "user_role")
+        # scenario 09: corrispettivo una tantum di una cessione in clauses.consideration, non in royalty
+        a = sample(); con(a, "LIC-04")["clauses"]["consideration"] = "Corrispettivo una tantum (testo dell'estratto)"
+        self.assertEqual(validate(a), [])
+        con(a, "LIC-04")["clauses"]["consideration"] = 0
+        self.bad(a, "clauses.consideration")
+        a = sample(); con(a, "LIC-04")["clauses"]["term_start"] = ""
+        self.bad(a, "clauses.term_start")
+    def test_placeholders_rejected(self):
+        for ph in ("n.d.", "non indicato", "N/A"):
+            a = sample(); con(a, "LIC-01")["licensee"] = ph
+            self.bad(a, "LIC-01.licensee")
+        a = sample(); con(a, "LIC-01")["licensor"] = "Licenziante (nome non indicato)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "as_of": "2026-12-15", "territories": None}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Il contratto è valido, vero?", "category": "parere_di_merito", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"contracts": []})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
 
 if __name__ == "__main__":
     unittest.main()

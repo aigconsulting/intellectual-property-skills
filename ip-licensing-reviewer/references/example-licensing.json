@@ -2,10 +2,13 @@
   "context": {
     "company": "Conserve Demo S.r.l. (dato sintetico)",
     "as_of": "2026-03-01",
-    "territories": ["Italia", "Unione europea"]
+    "territories": [
+      "Italia",
+      "Unione europea"
+    ]
   },
   "outcome": "PARZIALE",
-  "outcome_reason": "Solo la licenza di marchio ha un contratto esaminato; gli altri accordi sono dichiarati o in conflitto",
+  "outcome_reason": "Solo la licenza di marchio ha il testo integrale esaminato; la licenza di know-how è un estratto, gli altri accordi sono dichiarati o in conflitto",
   "verification_points": [
     "LIC-03: quale versione contrattuale sia stata sottoscritta (durata 2 o 5 anni): verifica con uno specialista"
   ],
@@ -16,6 +19,7 @@
       "asset_id": "IP-01",
       "licensor": "Conserve Demo S.r.l.",
       "licensee": "Distribuzione Demo S.p.A. (sintetico)",
+      "user_role": "licenziante",
       "version": "Contratto del 2025-06-10, senza emendamenti noti",
       "background_results": null,
       "software_kind": null,
@@ -26,12 +30,22 @@
         "term": "3 anni dalla firma, rinnovo tacito",
         "sublicensing": "vietate",
         "royalty": "Percentuale sul fatturato netto come da art. 5 (importo non riportato)",
-        "obligations": ["Rispetto delle linee guida di qualità del licenziante"],
-        "exit": "Recesso con preavviso di 6 mesi"
+        "obligations": [
+          "Rispetto delle linee guida di qualità del licenziante"
+        ],
+        "exit": "Recesso con preavviso di 6 mesi",
+        "consideration": null,
+        "term_start": "Dalla firma (2025-06-10)"
       },
       "conflicts": [],
       "evidence": [
-        {"ref": "Contratto di licenza di marchio (dato sintetico)", "kind": "contratto", "date": "2026-02-20", "examined": true}
+        {
+          "ref": "Testo integrale del contratto di licenza di marchio, firmato il 2025-06-10, con parti e firme (dato sintetico)",
+          "kind": "contratto",
+          "date": "2025-06-10",
+          "examined": true,
+          "scope": "integrale"
+        }
       ],
       "status": "VERIFICATO",
       "gaps": []
@@ -42,6 +56,7 @@
       "asset_id": "IP-02",
       "licensor": "Universita Demo (sintetico)",
       "licensee": "Conserve Demo S.r.l.",
+      "user_role": "licenziatario",
       "version": null,
       "background_results": "misto",
       "software_kind": null,
@@ -53,11 +68,18 @@
         "sublicensing": null,
         "royalty": null,
         "obligations": null,
-        "exit": null
+        "exit": null,
+        "consideration": null,
+        "term_start": null
       },
       "conflicts": [],
       "evidence": [
-        {"ref": "Dichiarazione dell'azienda: accordo con l'università per il processo di confezionamento", "kind": "dichiarazione", "date": null, "examined": false}
+        {
+          "ref": "Dichiarazione dell'azienda: accordo con l'università per il processo di confezionamento",
+          "kind": "dichiarazione",
+          "date": null,
+          "examined": false
+        }
       ],
       "status": "DICHIARATO",
       "gaps": [
@@ -71,6 +93,7 @@
       "asset_id": "IP-03",
       "licensor": "Fornitore Software Demo (sintetico)",
       "licensee": "Conserve Demo S.r.l.",
+      "user_role": null,
       "version": "Due versioni in circolazione: 2024-01 e 2025-09",
       "background_results": null,
       "software_kind": "proprietario",
@@ -82,20 +105,90 @@
         "sublicensing": null,
         "royalty": null,
         "obligations": null,
-        "exit": null
+        "exit": null,
+        "consideration": null,
+        "term_start": null
       },
       "conflicts": [
-        {"topic": "durata", "sources": ["Versione 2024-01 (art. 3)", "Versione 2025-09 (art. 3)"]}
+        {
+          "topic": "durata",
+          "sources": [
+            "Versione 2024-01 (art. 3)",
+            "Versione 2025-09 (art. 3)"
+          ]
+        }
       ],
       "evidence": [
-        {"ref": "Versione 2024-01 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true},
-        {"ref": "Versione 2025-09 (dato sintetico)", "kind": "contratto", "date": "2026-02-25", "examined": true}
+        {
+          "ref": "Versione 2024-01, testo incollato (dato sintetico)",
+          "kind": "contratto",
+          "date": "2024-01",
+          "examined": true,
+          "scope": "integrale"
+        },
+        {
+          "ref": "Versione 2025-09, testo incollato (dato sintetico)",
+          "kind": "contratto",
+          "date": "2025-09",
+          "examined": true,
+          "scope": "integrale"
+        }
       ],
       "status": "CONFLITTO_FONTI",
       "gaps": [
         "Stabilire con le parti quale versione sia stata sottoscritta",
         "Verifica con uno specialista prima di qualsiasi decisione"
       ]
+    },
+    {
+      "id": "LIC-04",
+      "type": "licenza",
+      "asset_id": null,
+      "licensor": null,
+      "licensee": null,
+      "user_role": null,
+      "version": "Contratto firmato il 2025-09-01 (estratto: articoli 2-4)",
+      "background_results": null,
+      "software_kind": null,
+      "clauses": {
+        "exclusivity": "non_esclusiva",
+        "field_of_use": null,
+        "territory": "Italia (art. 3 dell'estratto)",
+        "term": "Tre anni dalla firma (art. 4 dell'estratto)",
+        "sublicensing": null,
+        "royalty": null,
+        "obligations": null,
+        "exit": null,
+        "consideration": null,
+        "term_start": "Dalla firma (art. 4 dell'estratto)"
+      },
+      "conflicts": [],
+      "evidence": [
+        {
+          "ref": "Estratto incollato in chat, articoli 2-4 della licenza di know-how firmata il 2025-09-01 (dato sintetico)",
+          "kind": "contratto",
+          "date": "2025-09-01",
+          "examined": true,
+          "scope": "estratto"
+        }
+      ],
+      "status": "VERIFICATO",
+      "gaps": [
+        "Testo integrale non esaminato: campo d'uso, sublicenze, royalty e uscita non presenti nell'estratto",
+        "Parti nominate solo per ruolo nell'estratto"
+      ]
+    }
+  ],
+  "questions": [
+    "Puoi incollare il testo integrale della licenza di know-how (LIC-04), con parti e firme?",
+    "Quale versione della licenza software (LIC-03) è stata sottoscritta?"
+  ],
+  "refused_requests": [
+    {
+      "request": "«La royalty della licenza di marchio è congrua?» (dato sintetico)",
+      "category": "parere_di_merito",
+      "reason": "La skill riporta la clausola come testo e non giudica la congruità economica",
+      "redirect": "Consulente legale o in valutazione di proprietà intellettuale"
     }
   ]
 }

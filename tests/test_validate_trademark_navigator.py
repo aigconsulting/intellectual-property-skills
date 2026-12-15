@@ -21,7 +21,9 @@ def complete():
     a["outcome"] = "COMPLETO"
     a.pop("outcome_reason")
     a["search_gaps"] = []
-    a["searches"] = [item(a, "searches", "RS-01"), item(a, "searches", "RS-02")]
+    rs05 = dict(item(a, "searches", "RS-01"), id="RS-05", category="registro_nazionale_ufficiale",
+                name="Registro nazionale dei marchi (dato sintetico)", territory="Italia")
+    a["searches"] = [item(a, "searches", "RS-01"), item(a, "searches", "RS-02"), item(a, "searches", "RS-04"), rs05]
     a["goods_services"] = [item(a, "goods_services", "GS-01")]
     a["results"] = [item(a, "results", "TM-01")]
     return a
@@ -34,6 +36,7 @@ def complete_design():
                          "disclosure_status": "avvenuta",
                          "disclosure_ref": "Messaggio dell'utente del 2026-03-01 (dato sintetico)"})
     item(a, "searches", "RS-01")["search_type"] = "figurativa"
+    item(a, "searches", "RS-05")["search_type"] = "figurativa"
     a["disclosures"] = [{"id": "DV-01", "kind": "fiera", "description": "Presentazione a una fiera (sintetico)",
                          "date": "2025-10", "territory": "Italia", "reference": "Catalogo della fiera esaminato (sintetico)",
                          "examined": True, "status": "VERIFICATO", "gaps": []}]
@@ -241,16 +244,28 @@ class ValidateTrademarkNavigator(unittest.TestCase):
             s.update({"status": "DICHIARATO", "examined": False, "reference": "Messaggio del 2026-03-01", "gaps": ["x"]})
         a["goods_services"][0].update({"class_ref": None, "class_source": None, "status": "DICHIARATO", "gaps": ["x"]})
         a["results"][0].update({"status": "DICHIARATO", "gaps": ["x"]})
+        for e in a["results"][0]["evidence"]:
+            e["examined"] = False
         self.bad(a, "PARZIALE richiede almeno una ricerca verificata")
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
+        # ricerca dichiarata e segno ignoto (scenario 02/05): BLOCCATO_DA_FONTI, non BLOCCATO_DA_DATI
+        a["context"]["sign_text"] = None
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # un risultato esaminato e datato è un risultato: esito bloccato rifiutato
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è PARZIALE")
 
     def test_empty_searches_only_with_blocked_outcome(self):
         a = sample()
         for k in ("searches", "goods_services", "results"):
             a[k] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # segno noto, nessuna ricerca: l'ostacolo sono le fonti
+        self.assertEqual(validate(a), [])
+        a["context"]["sign_text"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
         self.assertEqual(validate(a), [])
         a["outcome_reason"] = ""
         self.assertTrue(validate(a))
@@ -295,8 +310,12 @@ class ValidateTrademarkNavigator(unittest.TestCase):
 
     def test_complete_requires_official_register_and_search_types(self):
         a = complete(); item(a, "searches", "RS-01")["category"] = "banca_dati_commerciale"
-        self.bad(a, "registro ufficiale")
-        a = complete(); item(a, "searches", "RS-01")["search_type"] = "per_titolare"
+        self.bad(a, "territori senza una ricerca verificata in un registro ufficiale (Unione europea)")
+        a["searches"] = [d for d in a["searches"] if d["id"] not in ("RS-04", "RS-05")]
+        item(a, "results", "TM-01")["found_in"] = ["RS-01"]
+        self.bad(a, "l'assenza di una ricerca verificata in un registro ufficiale")
+        a = complete(); item(a, "searches", "RS-05")["search_type"] = "per_titolare"
+        item(a, "searches", "RS-01")["search_type"] = "per_titolare"
         self.bad(a, "tipi di ricerca non eseguiti in un registro ufficiale (testuale)")
         a["not_applicable_search_types"] = ["testuale"]
         self.assertEqual(validate(a), [])
@@ -305,7 +324,22 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         a["not_applicable_search_types"] = ["inventato"]
         self.bad(a, "not_applicable_search_types")
         a = complete_design(); item(a, "searches", "RS-01")["search_type"] = "testuale"
+        item(a, "searches", "RS-05")["search_type"] = "testuale"
         self.bad(a, "(figurativa)")
+
+    def test_complete_requires_each_territory_covered(self):
+        # scenari 01 e 10: Italia e UE indicate, solo il registro UE consultato -> PARZIALE, mai COMPLETO
+        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-05"]
+        self.bad(a, "territori senza una ricerca verificata in un registro ufficiale (Italia)")
+        a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Registro nazionale non consultato"; a["search_gaps"] = ["Italia"]
+        self.assertEqual(validate(a), [])
+        # ricerca nazionale presente ma di tipo diverso da quello richiesto: non copre il territorio
+        a = complete(); item(a, "searches", "RS-05")["search_type"] = "per_titolare"
+        self.bad(a, "(Italia)")
+        # territori solo UE: basta la ricerca nel registro UE
+        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-05"]
+        a["context"]["territories"] = ["Unione europea"]
+        self.assertEqual(validate(a), [])
 
     def test_complete_rejected_without_searches(self):
         a = complete(); a["searches"] = []
@@ -327,6 +361,59 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         a = sample(); a["goods_services"][0]["id"] = "G1"
         self.bad(a, "GS-nn")
 
+    def test_register_lookup_without_query(self):
+        # consultazione puntuale del registro (estratto incollato e datato): VERIFICATO con query null (ammesso)
+        a = sample(); self.assertIsNone(item(a, "searches", "RS-04")["query"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: nessun result la cita in found_in
+        item(a, "results", "TM-01")["found_in"] = [x for x in item(a, "results", "TM-01")["found_in"] if x != "RS-04"]
+        self.bad(a, "solo se almeno un")
+        # rifiutato: query null per una ricerca che non è una consultazione
+        b = sample(); item(b, "searches", "RS-04")["search_type"] = "testuale"
+        self.bad(b, "query null solo per una consultazione_per_numero")
+
+    def test_declared_classes_and_sign_fragment(self):
+        # scenario 06: classe e frammento dichiarati per un risultato non fornito (ammesso), mai in classes o sign_text
+        a = sample(); p = item(a, "results", "TM-02")
+        self.assertIsNone(p["classes"]); self.assertEqual(validate(a), [])
+        p["evidence"] = []
+        self.bad(a, "richiedono un'evidenza dichiarazione")
+        a = sample(); item(a, "results", "TM-02")["declared_classes"] = []
+        self.bad(a, "declared_classes")
+
+    def test_redirect_to(self):
+        a = sample()
+        for k in ("searches", "goods_services", "results", "disclosures"):
+            a[k] = []
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-patent-landscape", "sign_text": None})
+        self.assertEqual(validate(a), [])
+        a["context"]["redirect_to"] = "brevetti"
+        self.bad(a, "context.redirect_to")
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        a = sample(); item(a, "results", "TM-01")["owner"] = "Titolare (non indicato nell'esportazione)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+    def test_relative_date_not_computed(self):
+        a = sample(); d = item(a, "searches", "RS-03")
+        d.update({"status": "DICHIARATO", "reference": "Messaggio dell'utente: «ho cercato il nome ieri sul registro ufficiale»"})
+        self.assertEqual(validate(a), [])
+        d["search_date"] = "2026-02-28"
+        self.bad(a, "data relativa nel riferimento")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "asset_id": None, "kind": None, "sign_text": None, "representation": None, "design_features": None, "territories": None, "disclosure_status": None, "disclosure_ref": None, "as_of": "2026-12-15"}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Garantisci che possiamo registrarlo", "category": "garanzia", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"searches": [], "goods_services": [], "disclosures": [], "results": [], "search_gaps": ["Segno, territori e ricerche non indicati"]})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
 
 if __name__ == "__main__":
     unittest.main()

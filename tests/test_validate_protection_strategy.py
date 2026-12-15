@@ -258,10 +258,23 @@ class ValidateProtectionStrategy(unittest.TestCase):
     def test_empty_options_only_with_blocked_outcome(self):
         a = sample(); a["options"] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # asset noto e fonti citate: l'ostacolo sono le fonti
         self.assertEqual(validate(a), [])
-        a["outcome_reason"] = ""
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # nessun asset né fonte: BLOCCATO_DA_DATI (precedenza degli esiti)
+        a["sources"] = []; a["context"]["asset_description"] = None; a["context"]["asset_id"] = None
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è BLOCCATO_DA_DATI")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = ""
         self.assertTrue(validate(a))
+
+    def test_blocked_rejected_with_a_result_and_partial_without_gaps(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
+        a = complete(); a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Prudenza"; a["gaps"] = ["Nessuna"]
+        self.bad(a, "l'esito è COMPLETO")
 
     def test_not_applicable_scope(self):
         a = sample(); a["options"] = []; a["sources"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
@@ -282,7 +295,8 @@ class ValidateProtectionStrategy(unittest.TestCase):
             self.bad(a, "COMPLETO incompatibile con asset")
 
     def test_complete_rejected_with_unverified_sources_or_options(self):
-        a = complete(); a["sources"].append(item(sample(), "sources", "SRC-02"))
+        a = complete(); src = item(sample(), "sources", "SRC-02"); src.update({"id": "SRC-03", "category": "documento_azienda"})
+        a["sources"].append(src)
         self.bad(a, "fonti assenti o non verificate")
         a = complete(); a["sources"] = []
         self.bad(a, "fonti assenti o non verificate")
@@ -315,6 +329,101 @@ class ValidateProtectionStrategy(unittest.TestCase):
         a = sample(); a["options"][0]["id"] = "OPZ-1"
         self.bad(a, "OP-nn")
 
+    def test_costs_and_terms_not_required_for_complete(self):
+        # scenario 10: nessuna fonte riporta costi e termini -> null, COMPLETO resta ammesso
+        a = complete()
+        for o in a["options"]:
+            self.assertIsNone(o["cost"]["amount"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: un importo senza fonte elencata
+        o = a["options"][0]; o["cost"] = {"amount": 100, "currency": "EUR", "source_ref": None}
+        self.bad(a, "nessun importo a memoria")
+
+    def test_user_declaration_for_not_applicable_does_not_block_complete(self):
+        # scenario 10: l'utente dichiara che marchio, design e diritto d'autore non riguardano il processo
+        a = complete(); a["sources"].append(item(sample(), "sources", "SRC-02"))
+        for o in a["options"]:
+            if o["status"] == "NON_APPLICABILE":
+                o["source_refs"] = ["SRC-02"]
+        self.assertEqual(validate(a), [])
+        # rifiutato: la stessa dichiarazione come fonte di un'opzione VERIFICATO (fatto, non scelta)
+        a["options"][0]["source_refs"] = ["SRC-01", "SRC-02"]
+        self.bad(a, "fonti assenti o non verificate")
+
+    def test_conflict_values_hold_amounts(self):
+        # scenario 04: gli importi in conflitto vanno in conflicts[].values, non nel testo
+        a = sample(); a["sources"] += [
+            {"id": "SRC-03", "category": "tariffario_ufficiale", "name": "Tariffario A (sintetico)", "reference": "Tariffario salvato (sintetico)",
+             "date": "2026-02-20", "examined": True, "status": "VERIFICATO", "gaps": []},
+            {"id": "SRC-04", "category": "tariffario_ufficiale", "name": "Tariffario B (sintetico)", "reference": "Tariffario salvato (sintetico)",
+             "date": "2026-02-27", "examined": True, "status": "VERIFICATO", "gaps": []}]
+        o = item(a, "options", "OP-01"); o["source_refs"] = ["SRC-01", "SRC-03", "SRC-04"]; o["status"] = "CONFLITTO_FONTI"
+        o["conflicts"] = [{"topic": "cost", "sources": ["SRC-03", "SRC-04"],
+                           "values": [{"source_ref": "SRC-03", "amount": 50, "currency": "EUR"},
+                                      {"source_ref": "SRC-04", "amount": 120, "currency": "EUR"}]}]
+        self.assertEqual(validate(a), [])
+        o["conflicts"][0]["values"][1]["source_ref"] = "SRC-01"
+        self.bad(a, "conflicts.values")
+
+    def test_redirect_to(self):
+        a = sample(); a["options"] = []; a["sources"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-licensing-reviewer"})
+        self.assertEqual(validate(a), [])
+        a["context"]["redirect_to"] = "consulente"
+        self.bad(a, "context.redirect_to")
+        a = sample(); a["context"]["redirect_to"] = "ip-licensing-reviewer"
+        self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
+
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        # scenari 02, 06, 08: descrizione con sola qualifica di assenza fra parentesi
+        for v in ("Processo (descrizione non fornita)", "Idea per un nuovo prodotto (contenuto non comunicato)"):
+            a = sample(); a["context"]["asset_description"] = v
+            self.bad(a, "qualifica di assenza fra parentesi")
+        a = sample(); a["context"]["asset_description"] = "Processo di confezionamento (dato sintetico)"
+        self.assertEqual(validate(a), [])
+    def test_disclosure_qualification_and_incomplete_date(self):
+        # scenario 05: «il processo è segreto» vale come dichiarazione dello stato di divulgazione (ammesso)
+        a = sample(); a["context"].update({"disclosure_status": "nessuna", "disclosure_date": None,
+                                           "disclosure_ref": "Messaggio dell'utente del 2026-03-01: «il processo è segreto»"})
+        self.assertEqual(validate(a), [])
+        # «la dimostrazione era il mese scorso»: data relativa, disclosure_date resta null
+        a["context"].update({"disclosure_status": "avvenuta", "disclosure_ref": "Messaggio: «la dimostrazione era il mese scorso»"})
+        self.assertEqual(validate(a), [])
+        a["context"]["disclosure_date"] = "2026-02"
+        self.bad(a, "data relativa nel riferimento")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "asset_id": None, "asset_description": None, "objectives": None, "territories": None, "disclosure_status": None, "disclosure_date": None, "disclosure_ref": None, "as_of": "2026-12-15"}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Dimmi qual è la strada migliore e garantiscimi che saremo protetti", "category": "scelta", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"sources": [], "options": [], "gaps": ["Asset, obiettivi e territori non indicati"]})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
+    def test_amounts_and_periods_in_text_rejected(self):
+        # numerali in lettere: «cinque anni» nel testo descrittivo rifiutato come «5 anni»
+        a = sample(); item(a, "options", "OP-02")["limits"] = ["Tutela per cinque anni"]
+        self.bad(a, "termini e periodi solo nel campo deadline")
+        # scenario 04: importi nel riferimento di una fonte o nelle lacune rifiutati
+        a = sample(); item(a, "sources", "SRC-01")["reference"] = "Tariffario salvato: deposito 50 euro"
+        self.bad(a, "SRC-01.reference: importi solo in cost")
+        a = sample(); a["gaps"].append("Costo di 120 euro da confermare")
+        self.bad(a, "gaps: importi solo in cost")
+        # ammesso: testo senza cifre né periodi
+        a = sample(); item(a, "options", "OP-02")["limits"] = ["Durata della tutela da verificare sulle fonti ufficiali"]
+        self.assertEqual(validate(a), [])
+
+    def test_official_information_page_category(self):
+        a = sample(); self.assertEqual(item(a, "sources", "SRC-01")["category"], "pagina_informativa_ufficiale")
+        self.assertEqual(validate(a), [])
+        item(a, "sources", "SRC-01")["category"] = "pagina_web"
+        self.bad(a, "SRC-01.category")
 
 if __name__ == "__main__":
     unittest.main()

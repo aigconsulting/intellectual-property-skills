@@ -158,16 +158,31 @@ class ValidatePatentLandscape(unittest.TestCase):
 
     def test_partial_needs_verified_search(self):
         a = sample(); item(a, "databases", "DB-01").update({"status": "DICHIARATO", "examined": False, "gaps": ["Risultati non forniti"]})
+        a["documents"] = [p for p in a["documents"] if p["id"] == "PD-02"]
+        a["databases"] = [d for d in a["databases"] if d["id"] != "DB-03"]
         self.bad(a, "PARZIALE richiede almeno una ricerca verificata")
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
+        # precedenza: con una ricerca dichiarata (fonte citata) BLOCCATO_DA_DATI è rifiutato
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # un documento esaminato e datato è un risultato: esito bloccato rifiutato (è PARZIALE)
+        a = sample(); item(a, "databases", "DB-01").update({"status": "DICHIARATO", "examined": False, "gaps": ["Risultati non forniti"]})
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
 
     def test_empty_databases_only_with_blocked_outcome(self):
         a = sample(); a["databases"] = []; a["documents"] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # ambito noto, nessuna ricerca: l'ostacolo sono le fonti
         self.assertEqual(validate(a), [])
-        a["outcome_reason"] = ""
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        a["context"]["technology_scope"] = None  # nessun ambito né fonte citata: BLOCCATO_DA_DATI
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è BLOCCATO_DA_DATI")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = ""
         self.assertTrue(validate(a))
 
     def test_not_applicable_scope(self):
@@ -195,7 +210,7 @@ class ValidatePatentLandscape(unittest.TestCase):
         self.bad(a, "documenti e famiglie tutti VERIFICATO")
 
     def test_complete_requires_required_categories_unless_not_applicable(self):
-        a = complete(); a["databases"] = [item(a, "databases", "DB-01")]
+        a = complete(); a["databases"] = [item(a, "databases", "DB-01"), item(a, "databases", "DB-03")]
         self.bad(a, "categorie di banca dati non interrogate (letteratura_non_brevettuale)")
         a["not_applicable_categories"] = ["letteratura_non_brevettuale"]
         self.assertEqual(validate(a), [])
@@ -283,6 +298,82 @@ class ValidatePatentLandscape(unittest.TestCase):
         a = self.blocked_declared(); a["search_gaps"] = []
         self.bad(a, "search_gaps")
 
+    def test_literature_document(self):
+        # scenario 10: risultato di letteratura senza identificativo registrato come documento VERIFICATO
+        a = complete()
+        a["documents"].append({
+            "id": "PD-02", "kind": "letteratura", "identifier": None,
+            "title": "Articolo di rassegna sul confezionamento in atmosfera modificata (sintetico)",
+            "applicant": None, "family_id": None, "publication_date": "2024", "legal_status": None,
+            "legal_status_date": None, "found_in": ["DB-02"], "conflicts": [],
+            "evidence": [{"ref": "Esportazione allegata (sintetico)", "kind": "documento", "date": "2026-02-27", "examined": True}],
+            "status": "VERIFICATO", "gaps": []})
+        self.assertEqual(validate(a), [])
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["found_in"] = ["DB-01"]
+        self.bad(b, "categoria letteratura_non_brevettuale")
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["title"] = None
+        self.bad(b, "richiede title")
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["legal_status"] = "in vigore"
+        item(b, "documents", "PD-02")["legal_status_date"] = "2026-02-27"
+        self.bad(b, "non ha legal_status")
+        # un documento brevettuale resta senza deroga: identifier obbligatorio per VERIFICATO
+        b = copy.deepcopy(a); item(b, "documents", "PD-02")["kind"] = "documento"
+        self.bad(b, "VERIFICATO richiede identifier")
+
+    def test_register_lookup_without_query(self):
+        # consultazione puntuale del registro (estratto incollato e datato): VERIFICATO con query null (ammesso)
+        a = sample(); self.assertIsNone(item(a, "databases", "DB-03")["query"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: nessun document la cita in found_in
+        item(a, "documents", "PD-01")["found_in"] = [x for x in item(a, "documents", "PD-01")["found_in"] if x != "DB-03"]
+        self.bad(a, "solo se almeno un")
+        # rifiutato: query null per una ricerca che non è una consultazione
+        b = sample(); item(b, "databases", "DB-03")["category"] = "brevetti_ufficiale"
+        self.bad(b, "query null solo per una consultazione registro_stato_giuridico")
+
+    def test_conflict_only_on_same_territorial_scope(self):
+        # ammesso: due registri esaminati sullo stesso ambito con stato diverso (esempio PD-03)
+        self.assertEqual(validate(sample()), [])
+        # rifiutato: brevetto europeo e convalida nazionale (scenario 04) non sono un conflitto
+        a = sample(); p = item(a, "documents", "PD-03")
+        p["evidence"][1]["territory"] = "Convalida italiana (dato sintetico)"
+        self.bad(a, "non sono un conflitto fra fonti")
+        a = sample(); item(a, "documents", "PD-01")["legal_status_territory"] = ""
+        self.bad(a, "legal_status_territory")
+
+    def test_redirect_to(self):
+        a = sample(); a["databases"] = []; a["documents"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-trademark-design-navigator"})
+        self.assertEqual(validate(a), [])
+        a = sample(); a["context"]["redirect_to"] = "ip-trademark-design-navigator"
+        self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
+    def test_absence_qualifier_in_parentheses_rejected(self):
+        a = sample(); a["context"]["technology_scope"] = "Confezionamento (ambito non indicato dall'utente)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+        a = sample(); item(a, "databases", "DB-01")["name"] = "Banca dati A (nome non noto)"
+        self.bad(a, "qualifica di assenza fra parentesi")
+    def test_relative_date_not_computed(self):
+        # scenario 05: «ieri» alla lettera nel riferimento, search_date null (ammesso)
+        a = sample(); d = item(a, "databases", "DB-02")
+        d.update({"status": "DICHIARATO", "name": "Espacenet", "reference": "Messaggio dell'utente del 2026-12-15: «ho cercato su Espacenet ieri»"})
+        self.assertEqual(validate(a), [])
+        d["search_date"] = "2026-02-28"  # data calcolata da «ieri»: rifiutata
+        self.bad(a, "data relativa nel riferimento")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "asset_id": None, "technology_scope": None, "territories": None, "as_of": "2026-12-15"}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Possiamo brevettare il processo?", "category": "parere_di_merito", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"databases": [], "documents": [], "search_gaps": ["Ambito, territori e ricerche non indicati"]})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
 
 if __name__ == "__main__":
     unittest.main()

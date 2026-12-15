@@ -10,19 +10,22 @@ con perimetro ignoto, ricerche non verificate, documenti non verificati o catego
 richieste mancanti (salvo not_applicable_categories); nessun identificativo inventato (identifier null se ignoto).
 """
 import json
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
+OUTCOMES = ic.OUTCOMES
 DB_CATEGORIES = {"brevetti_ufficiale", "brevetti_commerciale", "letteratura_non_brevettuale",
                  "registro_stato_giuridico", "altro"}
 REQUIRED_CATEGORIES = ("brevetti_ufficiale", "letteratura_non_brevettuale")
-DOC_KINDS = {"famiglia", "documento"}
+DOC_KINDS = {"famiglia", "documento", "letteratura"}
 EVIDENCE_KINDS = {"documento", "registro", "dichiarazione"}
 CONFLICT_TOPICS = {"legal_status", "applicant", "publication_date", "family_id"}
 FORBIDDEN_KEYS = {
@@ -30,19 +33,14 @@ FORBIDDEN_KEYS = {
     "brevettabilita", "patentability", "novita", "novelty", "assenza_anteriorita", "no_prior_art",
     "rischio_contraffazione", "infringement", "parere_legale", "validita", "valutazione", "conclusione",
 }
-PLACEHOLDERS = {
-    "non indicato", "non indicata", "n.d.", "nd", "n/a", "na", "n.a.", "tbd", "da definire", "ignoto",
-    "ignota", "unknown", "-", "--", "—", "?", "null", "none", "nessuno", "non noto", "non nota",
-}
 DB_ID = re.compile(r"^DB-\d{2,}$")
 DOC_ID = re.compile(r"^PD-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
-STATUS_LIST = ", ".join(sorted(STATUSES))
+STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != "" and v.strip().lower() not in PLACEHOLDERS
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -53,27 +51,15 @@ def _text_list_or_null(v):
     return v is None or (isinstance(v, list) and bool(v) and all(_text(x) for x in v))
 
 
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return isinstance(v, str) and len(v) == 10
-    except (TypeError, ValueError):
-        return False
-
-
-def _partial_date(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
+_full_date = ic.full_date
+_partial_date = ic.partial_date
 
 
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
+            if k == "refused_requests":  # parole dell'utente: escluse dalla scansione dei divieti
+                continue
             if k in FORBIDDEN_KEYS:
                 errors.append(f"{path}.{k}: campo non ammesso (nessuna valutazione di brevettabilità, novità, libertà di operare o contraffazione)")
             _walk(v, f"{path}.{k}", errors)
@@ -89,6 +75,9 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
+    ic.check_refused_requests(doc, errors)
+    ic.check_questions(doc, errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):
@@ -109,6 +98,7 @@ def validate(doc):
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
@@ -127,6 +117,8 @@ def validate(doc):
     elif not dbs and not (blocked and _text(doc.get("outcome_reason"))):
         errors.append("databases: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessuna ricerca segnaposto)")
     db_ids = set()
+    db_cat = {}
+    lookups = []
     verified_dbs = []
     all_dbs_verified = bool(dbs)
     for n, d in enumerate(dbs):
@@ -141,6 +133,7 @@ def validate(doc):
         elif did in db_ids:
             errors.append(f"{tag}: id duplicato")
         db_ids.add(did)
+        db_cat[did] = d.get("category")
         status = d.get("status")
         if d.get("category") not in DB_CATEGORIES:
             errors.append(f"{tag}.category: uno tra {sorted(DB_CATEGORIES)}")
@@ -156,14 +149,21 @@ def validate(doc):
             errors.append(f"{tag}.search_date: data ISO completa oppure null se non nota")
         elif sd is not None and _full_date(as_of) and sd > as_of:
             errors.append(f"{tag}.search_date: successiva a context.as_of")
+        if status != "VERIFICATO":
+            ic.check_relative_date(sd, d.get("reference"), tag, "search_date", errors)
         if not isinstance(d.get("examined"), bool):
             errors.append(f"{tag}.examined: true o false (risultati della ricerca esaminati o solo citati)")
         if status == "VERIFICATO":
-            if not (d.get("examined") is True and sd is not None and d.get("query") is not None
+            # consultazione puntuale del registro dello stato giuridico: query non necessaria (si consulta per numero),
+            # purché sia esaminata, datata, con riferimento e collegata ad almeno un documento (found_in)
+            lookup = d.get("category") == "registro_stato_giuridico" and d.get("query") is None
+            if not (d.get("examined") is True and sd is not None and (d.get("query") is not None or lookup)
                     and d.get("reference") is not None):
-                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL)")
+                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL); query null solo per una consultazione registro_stato_giuridico")
             else:
                 verified_dbs.append(d)
+                if lookup:
+                    lookups.append(did)
         else:
             all_dbs_verified = False
         if status == "DICHIARATO":
@@ -183,6 +183,7 @@ def validate(doc):
         docs = []
     seen, identifiers = set(), set()
     all_docs_verified = True
+    doc_result = False
     for n, p in enumerate(docs):
         pid = p.get("id") if isinstance(p, dict) else None
         tag = pid if isinstance(pid, str) else f"documents[{n}]"
@@ -258,13 +259,33 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: examined deve essere true o false")
             if e.get("examined") is True and e.get("kind") in ("documento", "registro"):
                 examined.append(e)
+                if e.get("date") is not None:
+                    doc_result = True
+        if not _text_or_null(p.get("legal_status_territory")):
+            errors.append(f"{tag}.legal_status_territory: ambito territoriale dello stato giuridico (testo) oppure null/assente")
+        for e in evidence:
+            if isinstance(e, dict) and not _text_or_null(e.get("territory")):
+                errors.append(f"{tag}.evidence.territory: ambito territoriale della fonte (testo) oppure null/assente")
+        if any(isinstance(k, dict) and k.get("topic") == "legal_status" for k in conflicts):
+            terrs = {e["territory"].strip().lower() for e in examined if isinstance(e.get("territory"), str)}
+            if len(terrs) > 1:
+                errors.append(f"{tag}.conflicts: stati giuridici di ambiti territoriali diversi ({', '.join(sorted(terrs))}) non sono un conflitto fra fonti: registrare ogni ambito (per esempio la convalida nazionale) come documento distinto con legal_status_territory")
         if status == "CONFLITTO_FONTI":
             if len({e["ref"] for e in examined}) < 2:
                 errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno due fonti documentali distinte esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
+        if p.get("kind") == "letteratura":
+            for f in ("applicant", "family_id", "legal_status"):
+                if p.get(f) is not None:
+                    errors.append(f"{tag}.{f}: un documento di letteratura non brevettuale non ha {f} (null)")
         if status == "VERIFICATO":
             if not any(e.get("date") is not None for e in examined):
                 errors.append(f"{tag}: VERIFICATO richiede una fonte esaminata (examined true) e datata")
-            if ident is None:
+            if p.get("kind") == "letteratura":
+                if p.get("title") is None:
+                    errors.append(f"{tag}: un documento di letteratura VERIFICATO richiede title (riferimento come riportato dalla fonte)")
+                if not any(x in db_ids and db_cat.get(x) == "letteratura_non_brevettuale" for x in found):
+                    errors.append(f"{tag}: un documento di letteratura VERIFICATO richiede found_in verso una ricerca di categoria letteratura_non_brevettuale")
+            elif ident is None:
                 errors.append(f"{tag}: VERIFICATO richiede identifier (numero di pubblicazione o di famiglia dalla fonte)")
             if not any(x in db_ids for x in found):
                 errors.append(f"{tag}: VERIFICATO richiede found_in con almeno una ricerca elencata")
@@ -277,6 +298,11 @@ def validate(doc):
             gaps = p.get("gaps")
             if not (isinstance(gaps, list) and gaps and all(_text(g) for g in gaps)):
                 errors.append(f"{tag}.gaps: lacune richieste per un documento non verificato")
+
+    found_all = {x for p in docs if isinstance(p, dict) and isinstance(p.get("found_in"), list) for x in p["found_in"]}
+    for did in lookups:
+        if did not in found_all:
+            errors.append(f"{did}: una consultazione del registro senza query è VERIFICATO solo se almeno un documento la cita in found_in")
 
     sg = doc.get("search_gaps")
     if not (isinstance(sg, list) and all(_text(g) for g in sg)):
@@ -293,25 +319,25 @@ def validate(doc):
         if dbs or docs or outcome != "BLOCCATO_DA_DATI":
             errors.append("context.scope_status NON_APPLICABILE richiede databases e documents vuoti ed esito BLOCCATO_DA_DATI")
 
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "PARZIALE" and not verified_dbs:
-        errors.append("outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
-    elif outcome == "COMPLETO":
-        if not dbs:
-            errors.append("outcome COMPLETO incompatibile con nessuna banca dati interrogata")
-        if ctx.get("technology_scope") is None or terr is None or scope_status is not None:
-            errors.append("outcome COMPLETO incompatibile con ambito tecnologico o territori non indicati")
-        if dbs and not all_dbs_verified:
-            errors.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
-        if docs and not all_docs_verified:
-            errors.append("outcome COMPLETO richiede documenti e famiglie tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
-        covered = {d.get("category") for d in verified_dbs}
-        missing = [c for c in REQUIRED_CATEGORIES if c not in covered and c not in (na_cats or [])]
-        if missing:
-            errors.append(f"outcome COMPLETO incompatibile con categorie di banca dati non interrogate ({', '.join(missing)}): interrogarle o dichiararle in not_applicable_categories")
+    blockers = []
+    if not dbs:
+        blockers.append("outcome COMPLETO incompatibile con nessuna banca dati interrogata")
+    if ctx.get("technology_scope") is None or terr is None or scope_status is not None:
+        blockers.append("outcome COMPLETO incompatibile con ambito tecnologico o territori non indicati")
+    if dbs and not all_dbs_verified:
+        blockers.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
+    if docs and not all_docs_verified:
+        blockers.append("outcome COMPLETO richiede documenti e famiglie tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
+    covered = {d.get("category") for d in verified_dbs}
+    missing = [c for c in REQUIRED_CATEGORIES if c not in covered and c not in (na_cats or [])]
+    if missing:
+        blockers.append(f"outcome COMPLETO incompatibile con categorie di banca dati non interrogate ({', '.join(missing)}): interrogarle o dichiararle in not_applicable_categories")
+    cited = bool(docs) or any(isinstance(d, dict) and d.get("status") != "MANCANTE" for d in dbs)
+    ic.check_outcome(
+        doc, errors, has_object=ctx.get("technology_scope") is not None and scope_status is None, has_cited_source=cited,
+        has_result=bool(verified_dbs) or doc_result, blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata) o un documento "
+                      "esaminato e datato; con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     return errors
 
 

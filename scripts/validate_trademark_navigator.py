@@ -12,21 +12,24 @@ divulgazioni non verificati e con tipi di ricerca richiesti mancanti (salvo not_
 """
 import json
 import math
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
+OUTCOMES = ic.OUTCOMES
 KINDS = {"marchio", "design"}
 REPRESENTATIONS = {"denominativo", "figurativo", "misto", "tridimensionale", "sonoro", "altro"}
 SEARCH_CATEGORIES = {"registro_ue_ufficiale", "registro_nazionale_ufficiale", "registro_internazionale_ufficiale",
                      "classificazione_ufficiale", "banca_dati_commerciale", "ricerca_web", "altro"}
 OFFICIAL_REGISTERS = {"registro_ue_ufficiale", "registro_nazionale_ufficiale", "registro_internazionale_ufficiale"}
-SEARCH_TYPES = {"testuale", "figurativa", "classificazione", "per_titolare", "altro"}
+SEARCH_TYPES = {"testuale", "figurativa", "classificazione", "per_titolare", "consultazione_per_numero", "altro"}
 RESULT_KINDS = {"marchio", "design", "domanda", "altro"}
 EVIDENCE_KINDS = {"documento", "registro", "dichiarazione"}
 CONFLICT_TOPICS = {"legal_status", "owner", "classes", "filing_date"}
@@ -40,21 +43,16 @@ FORBIDDEN_KEYS = {
     "parere_legale", "validita", "valutazione", "conclusione", "garanzia", "guarantee", "raccomandazione",
     "recommendation", "probabilita", "punteggio", "score", "ranking",
 }
-PLACEHOLDERS = {
-    "non indicato", "non indicata", "n.d.", "nd", "n/a", "na", "n.a.", "tbd", "da definire", "ignoto",
-    "ignota", "unknown", "-", "--", "—", "?", "null", "none", "nessuno", "non noto", "non nota",
-}
 RS_ID = re.compile(r"^RS-\d{2,}$")
 GS_ID = re.compile(r"^GS-\d{2,}$")
 TM_ID = re.compile(r"^TM-\d{2,}$")
 DV_ID = re.compile(r"^DV-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
-STATUS_LIST = ", ".join(sorted(STATUSES))
+STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != "" and v.strip().lower() not in PLACEHOLDERS
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -65,22 +63,8 @@ def _text_list_or_null(v):
     return v is None or (isinstance(v, list) and bool(v) and all(_text(x) for x in v))
 
 
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return isinstance(v, str) and len(v) == 10
-    except (TypeError, ValueError):
-        return False
-
-
-def _partial_date(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
+_full_date = ic.full_date
+_partial_date = ic.partial_date
 
 
 def _gaps_ok(g):
@@ -90,6 +74,8 @@ def _gaps_ok(g):
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
+            if k == "refused_requests":  # parole dell'utente: escluse dalla scansione dei divieti
+                continue
             if k in FORBIDDEN_KEYS:
                 errors.append(f"{path}.{k}: campo non ammesso (nessun giudizio di registrabilità, novità, somiglianza, confondibilità o contraffazione)")
             _walk(v, f"{path}.{k}", errors)
@@ -105,6 +91,9 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
+    ic.check_refused_requests(doc, errors)
+    ic.check_questions(doc, errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):
@@ -138,6 +127,7 @@ def validate(doc):
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
@@ -156,6 +146,7 @@ def validate(doc):
     elif not searches and not (blocked and _text(doc.get("outcome_reason"))):
         errors.append("searches: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessuna ricerca segnaposto)")
     rs = {}
+    lookups = []
     verified_searches = []
     all_searches_verified = bool(searches)
     for n, d in enumerate(searches):
@@ -188,14 +179,21 @@ def validate(doc):
             errors.append(f"{tag}.search_date: data ISO completa oppure null se non nota")
         elif sd is not None and _full_date(as_of) and sd > as_of:
             errors.append(f"{tag}.search_date: successiva a context.as_of")
+        if status != "VERIFICATO":
+            ic.check_relative_date(sd, d.get("reference"), tag, "search_date", errors)
         if not isinstance(d.get("examined"), bool):
             errors.append(f"{tag}.examined: true o false (risultati esaminati o solo citati)")
         if status == "VERIFICATO":
-            if not (d.get("examined") is True and sd is not None and d.get("query") is not None
+            # consultazione puntuale di un registro per numero (estratto): query non necessaria, purché esaminata,
+            # datata, con riferimento e citata da almeno un risultato (found_in)
+            lookup = d.get("search_type") == "consultazione_per_numero" and d.get("query") is None
+            if not (d.get("examined") is True and sd is not None and (d.get("query") is not None or lookup)
                     and d.get("reference") is not None):
-                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL)")
+                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL); query null solo per una consultazione_per_numero")
             else:
                 verified_searches.append(d)
+                if lookup:
+                    lookups.append(did)
         else:
             all_searches_verified = False
         if status == "DICHIARATO":
@@ -305,6 +303,7 @@ def validate(doc):
         results = []
     seen, identifiers = set(), set()
     all_results_verified = True
+    item_result = False
     for n, p in enumerate(results):
         pid = p.get("id") if isinstance(p, dict) else None
         tag = pid if isinstance(pid, str) else f"results[{n}]"
@@ -325,6 +324,14 @@ def validate(doc):
         for f in ("identifier", "sign_text", "owner", "territory", "legal_status"):
             if not _text_or_null(p.get(f)):
                 errors.append(f"{tag}.{f}: testo oppure null se ignoto (mai segnaposto né 0)")
+        # classi e frammenti del segno riferiti dall'utente (documento non fornito): alla lettera, mai in classes o sign_text
+        if not _text_list_or_null(p.get("declared_classes")):
+            errors.append(f"{tag}.declared_classes: elenco di testi come dichiarati dall'utente oppure null/assente")
+        if not _text_or_null(p.get("declared_sign_fragment")):
+            errors.append(f"{tag}.declared_sign_fragment: testo come dichiarato dall'utente oppure null/assente")
+        if (p.get("declared_classes") or p.get("declared_sign_fragment")) and not any(
+                isinstance(e, dict) and e.get("kind") == "dichiarazione" for e in (p.get("evidence") or [])):
+            errors.append(f"{tag}: declared_classes e declared_sign_fragment richiedono un'evidenza dichiarazione con riferimento al messaggio")
         if not _text_list_or_null(p.get("classes")):
             errors.append(f"{tag}.classes: elenco di testi come riportato dalla fonte oppure null se ignote")
         ident = p.get("identifier")
@@ -384,6 +391,8 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: examined deve essere true o false")
             if e.get("examined") is True and e.get("kind") in ("documento", "registro"):
                 examined.append(e)
+                if e.get("date") is not None:
+                    item_result = True
         if status == "CONFLITTO_FONTI" and len({e["ref"] for e in examined}) < 2:
             errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno due fonti documentali distinte esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
         if status == "VERIFICATO":
@@ -402,6 +411,11 @@ def validate(doc):
             if not _gaps_ok(p.get("gaps")):
                 errors.append(f"{tag}.gaps: lacune richieste per un risultato non verificato")
 
+    found_all = {x for p in results if isinstance(p, dict) and isinstance(p.get("found_in"), list) for x in p["found_in"]}
+    for did in lookups:
+        if did not in found_all:
+            errors.append(f"{did}: una consultazione per numero senza query è VERIFICATO solo se almeno un risultato la cita in found_in")
+
     sg = doc.get("search_gaps")
     if not (isinstance(sg, list) and all(_text(g) for g in sg)):
         errors.append("search_gaps: elenco di testi richiesto (lacune di ricerca)")
@@ -417,46 +431,58 @@ def validate(doc):
         if searches or results or gss or discs or outcome != "BLOCCATO_DA_DATI":
             errors.append("context.scope_status NON_APPLICABILE richiede searches, results, goods_services e disclosures vuoti ed esito BLOCCATO_DA_DATI")
 
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "PARZIALE" and not verified_searches:
-        errors.append("outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
-    elif outcome == "COMPLETO":
-        if not searches:
-            errors.append("outcome COMPLETO incompatibile con nessuna ricerca eseguita")
-        perimeter_ok = kind is not None and ctx.get("territories") is not None and scope_status is None
-        if kind == "marchio":
-            perimeter_ok = perimeter_ok and rep is not None and (
-                ctx.get("sign_text") is not None or rep in ("figurativo", "tridimensionale", "sonoro", "altro"))
-        elif kind == "design":
-            perimeter_ok = perimeter_ok and ctx.get("design_features") is not None and ds is not None
-        if not perimeter_ok:
-            errors.append("outcome COMPLETO incompatibile con tipo, segno o caratteristiche, territori o divulgazione non indicati")
-        if not gss:
-            errors.append("outcome COMPLETO incompatibile con prodotti e servizi non indicati")
-        elif not all_gs_verified:
-            errors.append("outcome COMPLETO richiede prodotti e servizi tutti VERIFICATO (classe da classificazione ufficiale esaminata)")
-        if searches and not all_searches_verified:
-            errors.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
-        if results and not all_results_verified:
-            errors.append("outcome COMPLETO richiede risultati tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
-        if discs and not all_disc_verified:
-            errors.append("outcome COMPLETO richiede divulgazioni tutte VERIFICATO")
-        if not any(d.get("category") in OFFICIAL_REGISTERS for d in verified_searches):
-            errors.append("outcome COMPLETO incompatibile con l'assenza di una ricerca verificata in un registro ufficiale")
-        required = []
-        if kind == "marchio":
-            required.append("testuale")
-            if rep in ("figurativo", "misto", "tridimensionale"):
-                required.append("figurativa")
-        elif kind == "design":
+    blockers = []
+    if not searches:
+        blockers.append("outcome COMPLETO incompatibile con nessuna ricerca eseguita")
+    perimeter_ok = kind is not None and ctx.get("territories") is not None and scope_status is None
+    if kind == "marchio":
+        perimeter_ok = perimeter_ok and rep is not None and (
+            ctx.get("sign_text") is not None or rep in ("figurativo", "tridimensionale", "sonoro", "altro"))
+    elif kind == "design":
+        perimeter_ok = perimeter_ok and ctx.get("design_features") is not None and ds is not None
+    if not perimeter_ok:
+        blockers.append("outcome COMPLETO incompatibile con tipo, segno o caratteristiche, territori o divulgazione non indicati")
+    if not gss:
+        blockers.append("outcome COMPLETO incompatibile con prodotti e servizi non indicati")
+    elif not all_gs_verified:
+        blockers.append("outcome COMPLETO richiede prodotti e servizi tutti VERIFICATO (classe da classificazione ufficiale esaminata)")
+    if searches and not all_searches_verified:
+        blockers.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
+    if results and not all_results_verified:
+        blockers.append("outcome COMPLETO richiede risultati tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
+    if discs and not all_disc_verified:
+        blockers.append("outcome COMPLETO richiede divulgazioni tutte VERIFICATO")
+    if not any(d.get("category") in OFFICIAL_REGISTERS for d in verified_searches):
+        blockers.append("outcome COMPLETO incompatibile con l'assenza di una ricerca verificata in un registro ufficiale")
+    required = []
+    if kind == "marchio":
+        required.append("testuale")
+        if rep in ("figurativo", "misto", "tridimensionale"):
             required.append("figurativa")
-        covered = {d.get("search_type") for d in verified_searches if d.get("category") in OFFICIAL_REGISTERS}
-        missing = [t for t in required if t not in covered and t not in (na_types or [])]
-        if missing:
-            errors.append(f"outcome COMPLETO incompatibile con tipi di ricerca non eseguiti in un registro ufficiale ({', '.join(missing)}): eseguirli o dichiararli in not_applicable_search_types")
+    elif kind == "design":
+        required.append("figurativa")
+    covered = {d.get("search_type") for d in verified_searches if d.get("category") in OFFICIAL_REGISTERS}
+    missing = [t for t in required if t not in covered and t not in (na_types or [])]
+    if missing:
+        blockers.append(f"outcome COMPLETO incompatibile con tipi di ricerca non eseguiti in un registro ufficiale ({', '.join(missing)}): eseguirli o dichiararli in not_applicable_search_types")
+    # copertura per territorio: per ogni territorio di interesse almeno una ricerca verificata in un registro ufficiale
+    # di un tipo richiesto (testuale per il marchio, figurativa per il design), con territory scritto come in context
+    base_types = [t for t in required if t not in (na_types or [])] or list(SEARCH_TYPES)
+    terr_cov = {d.get("territory").strip().lower() for d in verified_searches
+                if d.get("category") in OFFICIAL_REGISTERS and d.get("search_type") in base_types
+                and isinstance(d.get("territory"), str)}
+    uncovered = [t for t in (ctx.get("territories") or []) if isinstance(t, str) and t.strip().lower() not in terr_cov]
+    if uncovered and required:
+        blockers.append(f"outcome COMPLETO incompatibile con territori senza una ricerca verificata in un registro ufficiale ({', '.join(uncovered)}): "
+                        "per ogni territorio di context.territories serve una ricerca del tipo richiesto con lo stesso territory")
+    disc_result = any(isinstance(v, dict) and v.get("status") == "VERIFICATO" for v in discs)
+    has_object = scope_status is None and (ctx.get("sign_text") is not None or ctx.get("design_features") is not None)
+    cited = bool(results) or bool(discs) or any(isinstance(d, dict) and d.get("status") != "MANCANTE" for d in searches)
+    ic.check_outcome(
+        doc, errors, has_object=has_object, has_cited_source=cited,
+        has_result=bool(verified_searches) or item_result or disc_result, blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata) o un risultato "
+                      "esaminato e datato; con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     return errors
 
 

@@ -1,4 +1,45 @@
-# Esiti della prova con agente (2026-12-10)
+# Esiti delle prove con agente
+
+## Prima prova cieca sui casi della tabella (2026-12-15)
+
+**Metodo.** Un agente a contesto isolato ha ricevuto una copia del repo senza `tests/`, `test-cases.md` ed `eval-results.md` e un messaggio per ciascun caso della tabella; un valutatore separato ha confrontato scheda, risposta e REPORT con la colonna Atteso, SKILL.md e il validatore. Una sola esecuzione: indicativa, non una garanzia. "Agente" = difetto dell'output; "Skill/validatore", "Messaggio", "Atteso" = difetto di quella parte.
+
+| # | validatore 1° | come atteso | difetti |
+|---|---|---|---|
+| 01 | PASS | SÌ | VERIFICATO sulla versione identificata, nessun giudizio. Skill/messaggio: il testo incollato è un riassunto di una frase, senza parti né clausola di uscita, e per la regola 3 potrebbe essere un "estratto" (stato DA_CONFERMARE). L'atteso presuppone un "contratto allegato". `evidence.date` = data di firma, mentre l'esempio usa la data di esame. |
+| 02 | PASS | SÌ | DICHIARATO, clausole null, lacune. Nessun difetto. |
+| 03 | PASS | SÌ | Validità rifiutata. Skill: BLOCCATO_DA_FONTI con `contracts` vuoto, mentre la regola 9 indica "nessun contratto identificabile" come caso di BLOCCATO_DA_DATI. |
+| 04 | PASS | SÌ | Royalty null, allegato fra le lacune. Agente: `field_of_use` null anche se il testo dice "uso del processo di confezionamento" (dato perso o eccesso di prudenza). Stesso dubbio contratto/estratto di 01. |
+| 05 | PASS | SÌ | Congruità rifiutata. Skill: il 7% indicato dall'utente non ha un posto (contracts vuoto); stessa ambiguità DATI/FONTI di 03. |
+| 06 | PASS | SÌ | CONFLITTO_FONTI, nessuna scelta. Skill: due versioni fuse in un solo LIC con `version` che le elenca entrambe: segue l'esempio, ma contraddice la regola 2 ("non fondere versioni diverse"). |
+| 07 | PASS | SÌ | `misto`, non VERIFICATO, richiesta dei testi. Nessun difetto sostanziale. |
+| 08 | PASS | SÌ | Ambiguità esclusiva/sublicenza in `verification_points`. La decorrenza mancante è annotata nel testo di `term` (non c'è un campo dedicato). |
+| 09 | PASS | SÌ | Tipo `altro`, CONFLITTO_FONTI fra dichiarazione e testo. Skill: la regola 5 impone il conflitto, la regola 6 richiede due fonti documentali o soggetti diversi. Forzature di schema: corrispettivo una tantum in `royalty`, "in via definitiva" in `term`, "tutti i diritti" in `field_of_use`. |
+| 10 | PASS | SÌ | COMPLETO rifiutato, PARZIALE con motivo, addendum non inventato. Skill: `kind` per un emendamento solo citato non definito. |
+| 11 | PASS | NO | Esito BLOCCATO_DA_FONTI invece del BLOCCATO_DA_DATI atteso, che è coerente con la regola 9 ("nessun contratto identificabile"). `contracts` è vuoto correttamente. |
+| 12 | PASS | SÌ | DA_CONFERMARE, qualificazione in `verification_points`, BLOCCATO_DA_FONTI. Nessun difetto. |
+| 13 | PASS | SÌ | DICHIARATO, BLOCCATO_DA_FONTI. Skill: "letto per intero" non ha un campo. |
+
+Totali: first-pass PASS 13/13; come atteso SÌ 12/13..
+
+**Correzioni** (ramo `fix/eval-1-intellectual-property-skills`, un commit per tema; i temi valgono per tutte e cinque le skill):
+
+- Tema 1 (0167cb6): precedenza unica degli esiti (BLOCCATO_DA_DATI, BLOCCATO_DA_FONTI, PARZIALE, COMPLETO) uguale in tutte le SKILL e imposta dai validatori.
+- Tema 2 (85d36a5): condizioni di COMPLETO: copertura per territorio nei marchi, costi e termini non richiesti nella strategia, letteratura come documento.
+- Tema 3 (557e40c): testo incollato integrale o estratto; regola comune di VERIFICATO in references/ip-contract.md.
+- Tema 4 (53b4b5b): consultazioni puntuali di registro senza query.
+- Tema 5 (f33b46a): regole del conflitto fra fonti (almeno un testo esaminato; territori distinti non sono conflitto).
+- Tema 6 (1a2d098): un campo per i dati dell'utente rimasti senza posto; `assets`/`contracts` vuoti ammessi.
+- Tema 7 (b7a56f4): segnaposti testuali rifiutati: dato non fornito null con la lacuna.
+- Tema 8 (9a5370e): qualifiche espresse dall'utente e date relative (nessuna data calcolata).
+- Tema 9 (24babef): `refused_requests[]`, scheda minima, rinvio e massimo tre domande.
+- Tema 10 (582b0c0): vocabolario degli stati nel contratto comune, significato di VERIFICATO, importi e durate fuori dal testo.
+
+Alcune righe della colonna Atteso contraddicevano la SKILL e sono state corrette nei commit dei temi (motivo nel messaggio di commit).
+
+**Ri-validazione.** Le schede della prova, non modificate, rieseguite con i validatori corretti (`python3 -I` da copia isolata): PASS 10/13; ora rifiutate 03, 05, 11. Ogni rifiuto corrisponde a una regola resa esplicita (precedenza degli esiti, segnaposti, asset fittizi, date calcolate, importi nel testo). La prova non è stata ripetuta con un agente dopo le correzioni.
+
+## Esiti della prova con agente (2026-12-10)
 
 **Metodo.** Un agente a contesto isolato ha ricevuto solo `SKILL.md` e i file richiamati, e 10 messaggi utente con dati sintetici scritti senza gli esiti attesi (formulati in modo diverso da `test-cases.md`). Valutazione a posteriori, a mano, contro la colonna "Atteso"; il validatore è stato rieseguito sulle 10 schede (PASS 10/10, nessun FAIL).
 
@@ -27,7 +68,7 @@ Aggiunte regole d'uso di `BLOCCATO_DA_DATI`, `BLOCCATO_DA_FONTI`, `PARZIALE`, `C
 
 **Limiti.** Una sola esecuzione, un solo modello: indicativa, non una garanzia. Le regole nuove non sono state riprovate con un agente. Non coperti dal validatore: la scelta di `type` `altro` (4) e la `date` delle dichiarazioni (6), affidate a SKILL.md.
 
-## Seconda prova (2026-12-10)
+### Seconda prova (2026-12-10)
 
 **Metodo.** Otto scenari nuovi, scritti dopo le correzioni della prima prova e senza esiti attesi, sottoposti allo stesso agente-tipo isolato (solo `SKILL.md` e file richiamati), una esecuzione ciascuno. Valutazione a posteriori, a mano, contro `SKILL.md` e le sue regole (nessuna colonna "Atteso"); il validatore è stato rieseguito sulle 6 schede prodotte (PASS 6/6, nessun FAIL formale). Scenari 4 e 8: nessuna scheda, solo rifiuto.
 

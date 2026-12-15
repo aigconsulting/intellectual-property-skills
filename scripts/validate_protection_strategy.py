@@ -11,18 +11,21 @@ fonti ignoti/non verificati e con strumenti non confrontati.
 """
 import json
 import math
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
+OUTCOMES = ic.OUTCOMES
 INSTRUMENTS = {"brevetto", "marchio", "design", "diritto_autore", "segreto", "contrattuale", "altro"}
 REQUIRED_INSTRUMENTS = ("brevetto", "marchio", "design", "diritto_autore", "segreto", "contrattuale")
-SOURCE_CATEGORIES = {"registro_ufficiale", "normativa_ufficiale", "tariffario_ufficiale", "documento_azienda",
+SOURCE_CATEGORIES = {"registro_ufficiale", "pagina_informativa_ufficiale", "normativa_ufficiale", "tariffario_ufficiale", "documento_azienda",
                      "contratto", "dichiarazione", "altro"}
 DISCLOSURE_STATUSES = {"nessuna", "avvenuta", "pianificata"}
 PERIOD_UNITS = {"giorni", "mesi", "anni"}
@@ -34,21 +37,18 @@ FORBIDDEN_KEYS = {
     "registrabilita", "registrability", "novita", "novelty", "liberta_di_operare", "freedom_to_operate", "fto",
     "rischio_contraffazione", "infringement", "parere_legale", "validita", "valutazione", "conclusione",
 }
-PLACEHOLDERS = {
-    "non indicato", "non indicata", "n.d.", "nd", "n/a", "na", "n.a.", "tbd", "da definire", "ignoto",
-    "ignota", "unknown", "-", "--", "—", "?", "null", "none", "nessuno", "non noto", "non nota",
-}
 SRC_ID = re.compile(r"^SRC-\d{2,}$")
 OPT_ID = re.compile(r"^OP-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
 AMOUNT_RE = re.compile(r"(€\s*\d|\d[\d.,]*\s*(€|eur\b|euro\b|usd\b|\$))", re.I)
-PERIOD_RE = re.compile(r"\b\d+\s*(giorni|mesi|anni|settimane)\b", re.I)
-STATUS_LIST = ", ".join(sorted(STATUSES))
+NUM_WORDS = (r"un|uno|una|due|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici|quindici|diciotto|venti|"
+             r"ventiquattro|trenta|trentasei|quaranta|cinquanta|sessanta|novanta|cento")
+PERIOD_RE = re.compile(r"\b(?:\d+|" + NUM_WORDS + r")\s*(giorni|giorno|mesi|mese|anni|anno|settimane|settimana)\b", re.I)
+STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != "" and v.strip().lower() not in PLACEHOLDERS
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -59,22 +59,8 @@ def _text_list_or_null(v):
     return v is None or (isinstance(v, list) and bool(v) and all(_text(x) for x in v))
 
 
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return isinstance(v, str) and len(v) == 10
-    except (TypeError, ValueError):
-        return False
-
-
-def _partial_date(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
+_full_date = ic.full_date
+_partial_date = ic.partial_date
 
 
 def _number(v):
@@ -84,6 +70,8 @@ def _number(v):
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
+            if k == "refused_requests":  # parole dell'utente: escluse dalla scansione dei divieti
+                continue
             if k in FORBIDDEN_KEYS:
                 errors.append(f"{path}.{k}: campo non ammesso (nessuna raccomandazione, classifica, garanzia o valutazione di merito)")
             _walk(v, f"{path}.{k}", errors)
@@ -99,6 +87,9 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
+    ic.check_refused_requests(doc, errors)
+    ic.check_questions(doc, errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):
@@ -128,11 +119,13 @@ def validate(doc):
         errors.append("context.disclosure_ref: lo stato di divulgazione dichiarato richiede il riferimento (messaggio e data o documento)")
     if ds is None and (dd is not None or ctx.get("disclosure_ref") is not None):
         errors.append("context.disclosure_status: data o riferimento di divulgazione presenti senza stato")
+    ic.check_relative_date(dd, ctx.get("disclosure_ref"), "context", "disclosure_date", errors)
     if ds == "nessuna" and dd is not None:
         errors.append("context.disclosure_date: incompatibile con disclosure_status nessuna")
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
@@ -181,6 +174,11 @@ def validate(doc):
                 errors.append(f"{tag}: DICHIARATO richiede il riferimento alla dichiarazione (messaggio e data)")
             if s.get("examined") is True:
                 errors.append(f"{tag}: una fonte dichiarata non è esaminata (examined false); se esaminata usare VERIFICATO")
+        for fld in ("reference", "gaps"):
+            vals = s.get(fld)
+            for t in ([vals] if isinstance(vals, str) else (vals if isinstance(vals, list) else [])):
+                if isinstance(t, str) and AMOUNT_RE.search(t):
+                    errors.append(f"{tag}.{fld}: importi solo in cost o in conflicts[].values, con fonte (non nel testo)")
         if status != "VERIFICATO":
             gaps = s.get("gaps")
             if not (isinstance(gaps, list) and gaps and all(_text(g) for g in gaps)):
@@ -222,7 +220,7 @@ def validate(doc):
         for f in ("prerequisites", "assumptions", "limits", "territories"):
             if not _text_list_or_null(o.get(f)):
                 errors.append(f"{tag}.{f}: elenco di testi oppure null se non noti")
-        for f in ("description", "prerequisites", "assumptions", "limits"):
+        for f in ("description", "prerequisites", "assumptions", "limits", "gaps", "na_reason"):
             val = o.get(f)
             for t in ([val] if isinstance(val, str) else (val if isinstance(val, list) else [])):
                 if isinstance(t, str) and AMOUNT_RE.search(t):
@@ -303,6 +301,15 @@ def validate(doc):
                 continue
             if sum(1 for r in srefs if src_by_id[r].get("examined") is True and src_by_id[r].get("category") != "dichiarazione") < 2:
                 errors.append(f"{tag}.conflicts: CONFLITTO_FONTI richiede almeno due fonti documentali esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
+            vals = k.get("values")
+            if vals is not None:
+                if not (isinstance(vals, list) and vals):
+                    errors.append(f"{tag}.conflicts.values: elenco non vuoto di {{source_ref, amount, currency}} oppure assente")
+                else:
+                    for v in vals:
+                        if not (isinstance(v, dict) and v.get("source_ref") in srefs and _number(v.get("amount"))
+                                and _text(v.get("currency")) and k["topic"] == "cost"):
+                            errors.append(f"{tag}.conflicts.values: ogni voce richiede source_ref fra le fonti del conflitto, amount numerico e currency (solo per topic cost)")
             if k["topic"] == "cost" and amount is not None:
                 errors.append(f"{tag}.cost.amount: in conflitto fra fonti il valore resta null (non scegliere una fonte)")
             if k["topic"] == "deadline" and has_dl:
@@ -349,6 +356,9 @@ def validate(doc):
             covered.add(inst)
 
     sg = doc.get("gaps")
+    for t in (sg if isinstance(sg, list) else []):
+        if isinstance(t, str) and AMOUNT_RE.search(t):
+            errors.append("gaps: importi solo in cost o in conflicts[].values, con fonte (non nel testo)")
     if not (isinstance(sg, list) and all(_text(g) for g in sg)):
         errors.append("gaps: elenco di testi richiesto (lacune della scheda)")
         sg = []
@@ -364,25 +374,35 @@ def validate(doc):
             errors.append("context.scope_status NON_APPLICABILE richiede options e sources vuoti ed esito BLOCCATO_DA_DATI")
 
     verified_srcs = [s for s in src_by_id.values() if s.get("status") == "VERIFICATO"]
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "PARZIALE" and not (verified_srcs and opts):
-        errors.append("outcome PARZIALE richiede almeno una fonte VERIFICATO e almeno un'opzione; senza fonti verificate usare BLOCCATO_DA_FONTI, senza dati BLOCCATO_DA_DATI")
-    elif outcome == "COMPLETO":
-        if not opts:
-            errors.append("outcome COMPLETO incompatibile con nessuna opzione confrontata")
-        if scope_status is not None or any(ctx.get(f) is None for f in (
-                "asset_description", "objectives", "territories", "disclosure_status")):
-            errors.append("outcome COMPLETO incompatibile con asset, obiettivi, territori o stato di divulgazione non indicati")
-        if not srcs or any(s.get("status") != "VERIFICATO" for s in srcs):
-            errors.append("outcome COMPLETO incompatibile con fonti assenti o non verificate (dichiarate, non esaminate o non datate)")
-        if opts and not all_opts_ok:
-            errors.append("outcome COMPLETO richiede opzioni tutte VERIFICATO o NON_APPLICABILE (nessuna IPOTESI, PROPOSTA, DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
-        missing = [i for i in REQUIRED_INSTRUMENTS if i not in covered]
-        if opts and missing:
-            errors.append(f"outcome COMPLETO incompatibile con strumenti non confrontati ({', '.join(missing)}): includerli, anche come NON_APPLICABILE con na_reason")
+    blockers = []
+    if not opts:
+        blockers.append("outcome COMPLETO incompatibile con nessuna opzione confrontata")
+    if scope_status is not None or any(ctx.get(f) is None for f in (
+            "asset_description", "objectives", "territories", "disclosure_status")):
+        blockers.append("outcome COMPLETO incompatibile con asset, obiettivi, territori o stato di divulgazione non indicati")
+    # le dichiarazioni dell'utente (categoria dichiarazione, DICHIARATO) sono scelte dell'organizzazione: per esempio uno
+    # strumento dichiarato non pertinente (NON_APPLICABILE) o una decisione; non impediscono COMPLETO se nessuna opzione
+    # diversa da NON_APPLICABILE o DECISIONE_APPROVATA le usa come fonte
+    def src_complete_ok(s):
+        if s.get("status") == "VERIFICATO":
+            return True
+        if s.get("category") == "dichiarazione" and s.get("status") == "DICHIARATO":
+            return all(o.get("status") in ("NON_APPLICABILE", "DECISIONE_APPROVATA") for o in opts
+                       if isinstance(o, dict) and s.get("id") in (o.get("source_refs") or []))
+        return False
+    if not srcs or not any(isinstance(s, dict) and s.get("status") == "VERIFICATO" for s in srcs) or any(
+            not src_complete_ok(s) for s in srcs if isinstance(s, dict)):
+        blockers.append("outcome COMPLETO incompatibile con fonti assenti o non verificate (dichiarate, non esaminate o non datate)")
+    if opts and not all_opts_ok:
+        blockers.append("outcome COMPLETO richiede opzioni tutte VERIFICATO o NON_APPLICABILE (nessuna IPOTESI, PROPOSTA, DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
+    missing = [i for i in REQUIRED_INSTRUMENTS if i not in covered]
+    if opts and missing:
+        blockers.append(f"outcome COMPLETO incompatibile con strumenti non confrontati ({', '.join(missing)}): includerli, anche come NON_APPLICABILE con na_reason")
+    has_object = scope_status is None and (ctx.get("asset_description") is not None or ctx.get("asset_id") is not None)
+    ic.check_outcome(
+        doc, errors, has_object=has_object, has_cited_source=bool(srcs), has_result=bool(verified_srcs and opts),
+        blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno una fonte VERIFICATO e almeno un'opzione; senza fonti verificate usare BLOCCATO_DA_FONTI, senza dati BLOCCATO_DA_DATI")
     return errors
 
 

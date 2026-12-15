@@ -10,53 +10,40 @@ contratto o estratto esaminato; COMPLETO incompatibile con un contratto non esam
 (null) non dichiarate NON_APPLICABILI in not_applicable_clauses; punti da verificare in verification_points.
 """
 import json
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
 TYPES = {"licenza", "cessione", "sublicenza", "trasferimento_tecnologico", "altro"}
 EXCLUSIVITY = {"esclusiva", "non_esclusiva", "co_esclusiva"}
 SUBLICENSING = {"ammesse", "vietate", "con_consenso"}
 BACKGROUND = {"background", "risultati", "misto"}
+USER_ROLES = {"licenziante", "licenziatario", "cedente", "cessionario", "parte", "altro"}
 SOFTWARE = {"open_source", "proprietario", "misto"}
 EVIDENCE_KINDS = {"contratto", "documento", "registro", "dichiarazione"}
+EVIDENCE_SCOPES = {"integrale", "estratto"}
 PRINCIPAL_CLAUSES = ("exclusivity", "field_of_use", "territory", "term", "sublicensing", "royalty", "exit")
-CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit")
+CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit", "consideration", "term_start")
 FORBIDDEN_KEYS = {
     "parere_legale", "contratto_valido", "conforme", "royalty_congrua",
     "validita", "legittimo", "legittimita", "enforceable", "valutazione_economica",
 }
 ID_RE = re.compile(r"^LIC-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
-STATUS_LIST = ", ".join(sorted(STATUSES))
-
-
-def _iso(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
-
-
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
+STATUS_LIST = ic.STATUS_LIST
+_iso = ic.partial_date
+_full_date = ic.full_date
 
 
 def _text(v):
-    return isinstance(v, str) and v.strip() != ""
+    return ic.text(v)
 
 
 def _text_or_null(v):
@@ -66,6 +53,8 @@ def _text_or_null(v):
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
+            if k == "refused_requests":  # parole dell'utente: escluse dalla scansione dei divieti
+                continue
             if k in FORBIDDEN_KEYS:
                 errors.append(f"{path}.{k}: campo non ammesso (la skill non è un parere legale: nessuna valutazione di validità, legittimità, conformità o congruità delle royalty)")
             _walk(v, f"{path}.{k}", errors)
@@ -81,6 +70,9 @@ def validate(doc):
     if not isinstance(doc, dict):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
+    ic.check_identity_placeholders(doc, "$", errors)
+    ic.check_refused_requests(doc, errors)
+    ic.check_questions(doc, errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):
@@ -96,13 +88,11 @@ def validate(doc):
 
     contracts = doc.get("contracts")
     if not isinstance(contracts, list):
-        errors.append("contracts: elenco richiesto (vuoto solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason)")
+        errors.append("contracts: elenco richiesto (vuoto solo con BLOCCATO_DA_DATI: nessun contratto identificabile, nessun contratto segnaposto)")
         contracts = []
-    elif not contracts and not (doc.get("outcome") in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
-                                and _text(doc.get("outcome_reason"))):
-        errors.append("contracts: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessun contratto segnaposto)")
     all_examined = bool(contracts)
     any_contract_examined = False
+    no_full_text = []
 
     seen = set()
     for n, c in enumerate(contracts):
@@ -128,7 +118,7 @@ def validate(doc):
         for f in ("licensor", "licensee", "version"):
             if not _text_or_null(c.get(f)):
                 errors.append(f"{tag}.{f}: testo oppure null se non noto (non un segnaposto)")
-        for f, allowed in (("background_results", BACKGROUND), ("software_kind", SOFTWARE)):
+        for f, allowed in (("background_results", BACKGROUND), ("software_kind", SOFTWARE), ("user_role", USER_ROLES)):
             if c.get(f) is not None and c.get(f) not in allowed:
                 errors.append(f"{tag}.{f}: uno tra {sorted(allowed)} oppure null se non noto")
 
@@ -173,20 +163,36 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: data AAAA, AAAA-MM o AAAA-MM-GG oppure null se non nota")
             if not isinstance(e.get("examined"), bool):
                 errors.append(f"{tag}.evidence: examined deve essere true o false (esaminata o solo citata)")
+            sc = e.get("scope")
+            if sc is not None and sc not in EVIDENCE_SCOPES:
+                errors.append(f"{tag}.evidence.scope: uno tra {sorted(EVIDENCE_SCOPES)} oppure null/assente (assente = estratto)")
+            if sc is not None and e.get("examined") is not True:
+                errors.append(f"{tag}.evidence.scope: solo per un testo esaminato (una dichiarazione o un testo citato non ha scope)")
             if e.get("examined") is True and e.get("kind") in ("contratto", "documento"):
                 examined.append(e)
         if not any(e.get("kind") == "contratto" for e in examined):
             all_examined = False
-        else:
+        if any(e.get("kind") == "contratto" and e.get("date") is not None for e in examined):
             any_contract_examined = True
 
+        if status == "CONFLITTO_FONTI" and not ic.conflict_sources_ok(evidence):
+            errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno un testo esaminato (contratto o documento) in contrasto con un secondo testo esaminato o con una dichiarazione; senza testo esaminato usare DA_CONFERMARE")
         if status == "VERIFICATO" and not any(e.get("date") is not None for e in examined):
             errors.append(f"{tag}: VERIFICATO richiede un contratto o documento esaminato e datato")
         if status == "DICHIARATO" and not any(isinstance(e, dict) and _text(e.get("ref")) for e in evidence):
             errors.append(f"{tag}: DICHIARATO richiede il riferimento alla fonte della dichiarazione")
-        if status == "VERIFICATO" and cl and any(
-                cl.get(f) is None for f in ("exclusivity", "territory", "term")):
-            errors.append(f"{tag}: VERIFICATO con clausole essenziali null (esclusività, territorio, durata): indicare il valore o usare PARZIALE/DA_CONFERMARE")
+        na_list = c.get("not_applicable_clauses") if isinstance(c.get("not_applicable_clauses"), list) else []
+        if status == "VERIFICATO":
+            # VERIFICATO vale per ciò che il testo esaminato dice: almeno una clausola mappata; le clausole assenti
+            # (anche di un estratto) restano null e vanno fra le lacune
+            if not any(cl.get(f) is not None for f in PRINCIPAL_CLAUSES):
+                errors.append(f"{tag}: VERIFICATO richiede almeno una clausola principale mappata dal testo esaminato")
+            elif any(cl.get(f) is None and f not in na_list for f in PRINCIPAL_CLAUSES) and not c.get("gaps"):
+                errors.append(f"{tag}.gaps: un contratto VERIFICATO con clausole principali null (non presenti nel testo esaminato) deve elencarle fra le lacune")
+        if any(e.get("kind") == "contratto" and e.get("scope") == "integrale" for e in examined):
+            pass
+        else:
+            no_full_text.append(tag)
 
         na = c.get("not_applicable_clauses")
         if na is not None and not (isinstance(na, list) and na and all(n in PRINCIPAL_CLAUSES for n in na)
@@ -204,32 +210,34 @@ def validate(doc):
     if vp is not None and not (isinstance(vp, list) and vp and all(_text(v) for v in vp)):
         errors.append("verification_points: elenco di testi non vuoto oppure assente (punti da verificare con uno specialista)")
 
-    outcome = doc.get("outcome")
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "PARZIALE" and not any_contract_examined:
-        errors.append("outcome PARZIALE richiede almeno un contratto o estratto esaminato (kind contratto, examined true); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
-    elif outcome == "COMPLETO":
-        if not contracts:
-            errors.append("outcome COMPLETO incompatibile con nessun contratto")
-        if terr is None or ctx.get("company") is None:
-            errors.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
-        if contracts and not all_examined:
-            errors.append("outcome COMPLETO incompatibile con un contratto non esaminato")
-        if any(isinstance(c, dict) and c.get("status") in ("CONFLITTO_FONTI", "MANCANTE") for c in contracts):
-            errors.append("outcome COMPLETO incompatibile con contratti in CONFLITTO_FONTI o MANCANTE")
-        for c in contracts:
-            if not isinstance(c, dict):
-                continue
-            if c.get("status") not in ("CONFLITTO_FONTI", "MANCANTE", "VERIFICATO"):
-                errors.append(f"{c.get('id')}: outcome COMPLETO richiede contratti VERIFICATO (un estratto o una dichiarazione restano non verificati)")
-            cl = c.get("clauses") if isinstance(c.get("clauses"), dict) else {}
-            na = c.get("not_applicable_clauses") if isinstance(c.get("not_applicable_clauses"), list) else []
-            missing = [f for f in PRINCIPAL_CLAUSES if cl.get(f) is None and f not in na]
-            if missing:
-                errors.append(f"{c.get('id')}: outcome COMPLETO incompatibile con clausole principali ignote ({', '.join(missing)}): indicarle o dichiararle in not_applicable_clauses")
+    blockers = []
+    if not contracts:
+        blockers.append("outcome COMPLETO incompatibile con nessun contratto")
+    if terr is None or ctx.get("company") is None:
+        blockers.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
+    if contracts and not all_examined:
+        blockers.append("outcome COMPLETO incompatibile con un contratto non esaminato")
+    if any(isinstance(c, dict) and c.get("status") in ("CONFLITTO_FONTI", "MANCANTE") for c in contracts):
+        blockers.append("outcome COMPLETO incompatibile con contratti in CONFLITTO_FONTI o MANCANTE")
+    for c in contracts:
+        if not isinstance(c, dict):
+            continue
+        if c.get("status") not in ("CONFLITTO_FONTI", "MANCANTE", "VERIFICATO"):
+            blockers.append(f"{c.get('id')}: outcome COMPLETO richiede contratti VERIFICATO (una dichiarazione resta non verificata)")
+        cl = c.get("clauses") if isinstance(c.get("clauses"), dict) else {}
+        na = c.get("not_applicable_clauses") if isinstance(c.get("not_applicable_clauses"), list) else []
+        missing = [f for f in PRINCIPAL_CLAUSES if cl.get(f) is None and f not in na]
+        if missing:
+            blockers.append(f"{c.get('id')}: outcome COMPLETO incompatibile con clausole principali ignote ({', '.join(missing)}): indicarle o dichiararle in not_applicable_clauses")
+        if c.get("id") in no_full_text or (not isinstance(c.get("id"), str) and no_full_text):
+            blockers.append(f"{c.get('id')}: outcome COMPLETO richiede il testo integrale esaminato (evidence scope integrale): un estratto non esclude altre clausole")
+        if c.get("status") == "VERIFICATO" and c.get("gaps"):
+            blockers.append(f"{c.get('id')}: outcome COMPLETO incompatibile con lacune aperte del contratto (gaps)")
+
+    ic.check_outcome(
+        doc, errors, has_object=bool(contracts), has_cited_source=bool(contracts), has_result=any_contract_examined,
+        blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno un contratto o estratto esaminato e datato (kind contratto, examined true); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     return errors
 
 
