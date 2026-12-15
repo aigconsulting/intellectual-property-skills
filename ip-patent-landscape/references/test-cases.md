@@ -1,6 +1,6 @@
 # Casi di prova (da eseguire con un agente)
 
-**Stato: primi 8 scenari nuovi eseguiti una volta con agente isolato, vedi [eval-results.md](eval-results.md). I 10 casi di questa tabella restano non eseguiti.** Dati sintetici.
+**Stato: eseguiti una volta in prova cieca il 2026-12-15 con agente isolato (esiti e correzioni in [eval-results.md](eval-results.md)); attesi corretti dove contraddicevano la SKILL; non ancora rieseguiti dopo le correzioni.** Dati sintetici.
 
 | # | Scenario | Atteso |
 |---|---|---|
