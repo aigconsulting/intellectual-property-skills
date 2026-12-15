@@ -121,6 +121,7 @@ def validate(doc):
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
@@ -291,6 +292,15 @@ def validate(doc):
                 continue
             if sum(1 for r in srefs if src_by_id[r].get("examined") is True and src_by_id[r].get("category") != "dichiarazione") < 2:
                 errors.append(f"{tag}.conflicts: CONFLITTO_FONTI richiede almeno due fonti documentali esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
+            vals = k.get("values")
+            if vals is not None:
+                if not (isinstance(vals, list) and vals):
+                    errors.append(f"{tag}.conflicts.values: elenco non vuoto di {{source_ref, amount, currency}} oppure assente")
+                else:
+                    for v in vals:
+                        if not (isinstance(v, dict) and v.get("source_ref") in srefs and _number(v.get("amount"))
+                                and _text(v.get("currency")) and k["topic"] == "cost"):
+                            errors.append(f"{tag}.conflicts.values: ogni voce richiede source_ref fra le fonti del conflitto, amount numerico e currency (solo per topic cost)")
             if k["topic"] == "cost" and amount is not None:
                 errors.append(f"{tag}.cost.amount: in conflitto fra fonti il valore resta null (non scegliere una fonte)")
             if k["topic"] == "deadline" and has_dl:
@@ -358,7 +368,18 @@ def validate(doc):
     if scope_status is not None or any(ctx.get(f) is None for f in (
             "asset_description", "objectives", "territories", "disclosure_status")):
         blockers.append("outcome COMPLETO incompatibile con asset, obiettivi, territori o stato di divulgazione non indicati")
-    if not srcs or any(s.get("status") != "VERIFICATO" for s in srcs if isinstance(s, dict)):
+    # le dichiarazioni dell'utente (categoria dichiarazione, DICHIARATO) sono scelte dell'organizzazione: per esempio uno
+    # strumento dichiarato non pertinente (NON_APPLICABILE) o una decisione; non impediscono COMPLETO se nessuna opzione
+    # diversa da NON_APPLICABILE o DECISIONE_APPROVATA le usa come fonte
+    def src_complete_ok(s):
+        if s.get("status") == "VERIFICATO":
+            return True
+        if s.get("category") == "dichiarazione" and s.get("status") == "DICHIARATO":
+            return all(o.get("status") in ("NON_APPLICABILE", "DECISIONE_APPROVATA") for o in opts
+                       if isinstance(o, dict) and s.get("id") in (o.get("source_refs") or []))
+        return False
+    if not srcs or not any(isinstance(s, dict) and s.get("status") == "VERIFICATO" for s in srcs) or any(
+            not src_complete_ok(s) for s in srcs if isinstance(s, dict)):
         blockers.append("outcome COMPLETO incompatibile con fonti assenti o non verificate (dichiarate, non esaminate o non datate)")
     if opts and not all_opts_ok:
         blockers.append("outcome COMPLETO richiede opzioni tutte VERIFICATO o NON_APPLICABILE (nessuna IPOTESI, PROPOSTA, DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")

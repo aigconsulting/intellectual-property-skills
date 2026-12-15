@@ -372,6 +372,24 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         b = sample(); item(b, "searches", "RS-04")["search_type"] = "testuale"
         self.bad(b, "query null solo per una consultazione_per_numero")
 
+    def test_declared_classes_and_sign_fragment(self):
+        # scenario 06: classe e frammento dichiarati per un risultato non fornito (ammesso), mai in classes o sign_text
+        a = sample(); p = item(a, "results", "TM-02")
+        self.assertIsNone(p["classes"]); self.assertEqual(validate(a), [])
+        p["evidence"] = []
+        self.bad(a, "richiedono un'evidenza dichiarazione")
+        a = sample(); item(a, "results", "TM-02")["declared_classes"] = []
+        self.bad(a, "declared_classes")
+
+    def test_redirect_to(self):
+        a = sample()
+        for k in ("searches", "goods_services", "results", "disclosures"):
+            a[k] = []
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-patent-landscape", "sign_text": None})
+        self.assertEqual(validate(a), [])
+        a["context"]["redirect_to"] = "brevetti"
+        self.bad(a, "context.redirect_to")
 
 if __name__ == "__main__":
     unittest.main()

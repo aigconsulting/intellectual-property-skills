@@ -341,6 +341,12 @@ class ValidatePatentLandscape(unittest.TestCase):
         a = sample(); item(a, "documents", "PD-01")["legal_status_territory"] = ""
         self.bad(a, "legal_status_territory")
 
+    def test_redirect_to(self):
+        a = sample(); a["databases"] = []; a["documents"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-trademark-design-navigator"})
+        self.assertEqual(validate(a), [])
+        a = sample(); a["context"]["redirect_to"] = "ip-trademark-design-navigator"
+        self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
 
 if __name__ == "__main__":
     unittest.main()

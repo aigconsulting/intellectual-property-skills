@@ -25,11 +25,12 @@ TYPES = {"licenza", "cessione", "sublicenza", "trasferimento_tecnologico", "altr
 EXCLUSIVITY = {"esclusiva", "non_esclusiva", "co_esclusiva"}
 SUBLICENSING = {"ammesse", "vietate", "con_consenso"}
 BACKGROUND = {"background", "risultati", "misto"}
+USER_ROLES = {"licenziante", "licenziatario", "cedente", "cessionario", "parte", "altro"}
 SOFTWARE = {"open_source", "proprietario", "misto"}
 EVIDENCE_KINDS = {"contratto", "documento", "registro", "dichiarazione"}
 EVIDENCE_SCOPES = {"integrale", "estratto"}
 PRINCIPAL_CLAUSES = ("exclusivity", "field_of_use", "territory", "term", "sublicensing", "royalty", "exit")
-CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit")
+CLAUSE_TEXT = ("field_of_use", "territory", "term", "royalty", "exit", "consideration", "term_start")
 FORBIDDEN_KEYS = {
     "parere_legale", "contratto_valido", "conforme", "royalty_congrua",
     "validita", "legittimo", "legittimita", "enforceable", "valutazione_economica",
@@ -112,7 +113,7 @@ def validate(doc):
         for f in ("licensor", "licensee", "version"):
             if not _text_or_null(c.get(f)):
                 errors.append(f"{tag}.{f}: testo oppure null se non noto (non un segnaposto)")
-        for f, allowed in (("background_results", BACKGROUND), ("software_kind", SOFTWARE)):
+        for f, allowed in (("background_results", BACKGROUND), ("software_kind", SOFTWARE), ("user_role", USER_ROLES)):
             if c.get(f) is not None and c.get(f) not in allowed:
                 errors.append(f"{tag}.{f}: uno tra {sorted(allowed)} oppure null se non noto")
 

@@ -135,7 +135,9 @@
         }
       ],
       "status": "VERIFICATO",
-      "gaps": []
+      "gaps": [],
+      "declared_classes": null,
+      "declared_sign_fragment": null
     },
     {
       "id": "TM-02",
@@ -162,7 +164,11 @@
       "gaps": [
         "Numero di domanda o registrazione",
         "Documento non fornito né esaminato"
-      ]
+      ],
+      "declared_classes": [
+        "Classe ricordata dall'utente (dato sintetico)"
+      ],
+      "declared_sign_fragment": "Finisce con 'Demo' (dato sintetico)"
     }
   ],
   "search_gaps": [

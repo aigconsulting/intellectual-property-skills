@@ -2,7 +2,10 @@
   "context": {
     "company": "Conserve Demo S.r.l. (dato sintetico)",
     "as_of": "2026-03-01",
-    "territories": ["Italia", "Unione europea"]
+    "territories": [
+      "Italia",
+      "Unione europea"
+    ]
   },
   "outcome": "PARZIALE",
   "outcome_reason": "Solo il marchio ha un registro esaminato; gli altri asset sono dichiarati o da documentare",
@@ -15,14 +18,30 @@
       "inventor_author": null,
       "declared_owner": "Conserve Demo S.r.l.",
       "verified_owner": "Conserve Demo S.r.l.",
-      "registration": {"office": "Ufficio nazionale marchi (dato sintetico)", "number": "0000000 (sintetico)", "filing_date": "2023-05", "register_status": "registrato"},
-      "expiry": {"date": "2033-05", "source": "Estratto di registro, da confermare sul caso concreto", "status": "DA_CONFERMARE"},
+      "registration": {
+        "office": "Ufficio nazionale marchi (dato sintetico)",
+        "number": "0000000 (sintetico)",
+        "filing_date": "2023-05",
+        "register_status": "registrato"
+      },
+      "expiry": {
+        "date": "2033-05",
+        "source": "Estratto di registro, da confermare sul caso concreto",
+        "status": "DA_CONFERMARE"
+      },
       "licenses": null,
       "evidence": [
-        {"ref": "Estratto di registro (dato sintetico)", "kind": "registro", "date": "2026-02-20", "examined": true}
+        {
+          "ref": "Estratto di registro (dato sintetico)",
+          "kind": "registro",
+          "date": "2026-02-20",
+          "examined": true
+        }
       ],
       "status": "VERIFICATO",
-      "gaps": []
+      "gaps": [],
+      "registration_declared": null,
+      "transfers": null
     },
     {
       "id": "IP-02",
@@ -36,14 +55,21 @@
       "expiry": null,
       "licenses": null,
       "evidence": [
-        {"ref": "Dichiarazione dell'azienda", "kind": "dichiarazione", "date": null, "examined": false}
+        {
+          "ref": "Dichiarazione dell'azienda",
+          "kind": "dichiarazione",
+          "date": null,
+          "examined": false
+        }
       ],
       "status": "DICHIARATO",
       "gaps": [
         "Documentazione tecnica non pubblica dell'invenzione",
         "Rapporto di lavoro e incarico dell'inventore, per la titolarità",
         "Verifica delle opzioni di tutela con specialisti prima di qualsiasi divulgazione pubblica"
-      ]
+      ],
+      "registration_declared": null,
+      "transfers": null
     },
     {
       "id": "IP-03",
@@ -61,7 +87,9 @@
       "gaps": [
         "Elenco dei componenti di terzi e testi delle licenze",
         "Contratti con eventuali sviluppatori esterni"
-      ]
+      ],
+      "registration_declared": null,
+      "transfers": null
     },
     {
       "id": "IP-04",
@@ -76,7 +104,49 @@
       "licenses": null,
       "evidence": [],
       "status": "DICHIARATO",
-      "gaps": ["Misure di riservatezza adottate (accordi, accessi), da documentare"]
+      "gaps": [
+        "Misure di riservatezza adottate (accordi, accessi), da documentare"
+      ],
+      "registration_declared": null,
+      "transfers": null
+    },
+    {
+      "id": "IP-05",
+      "category": "marchio",
+      "description": "Logo del prodotto principale (dato sintetico)",
+      "confidentiality": "pubblico",
+      "inventor_author": "Agenzia grafica Demo (dichiarato, sintetico)",
+      "declared_owner": "Conserve Demo S.r.l.",
+      "verified_owner": null,
+      "registration": null,
+      "registration_declared": {
+        "office": "Ufficio nazionale marchi (dichiarato)",
+        "number": "0000002 (sintetico)",
+        "ref": "Messaggio dell'utente del 2026-03-01: logo registrato con questo numero, certificato non disponibile (dato sintetico)"
+      },
+      "transfers": [
+        {
+          "assignor": "Agenzia grafica Demo (sintetico)",
+          "assignee": "Conserve Demo S.r.l.",
+          "date": null,
+          "ref": "Messaggio dell'utente del 2026-03-01: cessione dei diritti sul logo dichiarata, atto non fornito (dato sintetico)"
+        }
+      ],
+      "expiry": null,
+      "licenses": null,
+      "evidence": [
+        {
+          "ref": "Messaggio dell'utente del 2026-03-01: logo registrato con questo numero, certificato non disponibile (dato sintetico)",
+          "kind": "dichiarazione",
+          "date": "2026-03-01",
+          "examined": false
+        }
+      ],
+      "status": "DICHIARATO",
+      "gaps": [
+        "Certificato o estratto di registro da esaminare (numero solo dichiarato)",
+        "Atto di cessione dei diritti sul logo da esaminare"
+      ]
     }
   ]
 }

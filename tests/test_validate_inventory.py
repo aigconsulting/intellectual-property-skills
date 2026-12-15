@@ -150,6 +150,19 @@ class ValidateInventory(unittest.TestCase):
         a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
         self.assertEqual(validate(a), [])
 
+    def test_declared_registration_and_transfers(self):
+        # scenario 03: numero dichiarato senza certificato in registration_declared, registration resta null (ammesso)
+        a = sample(); i = asset(a, "IP-05")
+        self.assertIsNone(i["registration"]); self.assertEqual(validate(a), [])
+        i["registration_declared"] = {"office": None, "number": None, "ref": "Messaggio"}
+        self.bad(a, "registration_declared")
+        a = sample(); asset(a, "IP-04")["registration_declared"] = {"office": None, "number": "123", "ref": "Messaggio"}
+        self.bad(a, "know-how e segreti commerciali non hanno numero")
+        # scenario 10: la cessione va in transfers, non in licenses
+        a = sample(); asset(a, "IP-05")["transfers"][0]["ref"] = ""
+        self.bad(a, "transfers")
+        a = sample(); asset(a, "IP-05")["transfers"][0]["date"] = "2025-13"
+        self.bad(a, "transfers")
 
 if __name__ == "__main__":
     unittest.main()

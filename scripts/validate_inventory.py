@@ -185,6 +185,27 @@ def validate(doc):
         if conf == "segreto" and isinstance(reg, dict) and reg.get("number") is not None:
             errors.append(f"{tag}: un asset segreto non può avere un numero di registrazione")
 
+        # dati di registrazione dichiarati dall'utente (numero citato senza certificato): mai dati di registro verificati
+        rd = a.get("registration_declared")
+        if rd is not None:
+            if not (isinstance(rd, dict) and _text(rd.get("ref")) and _text_or_null(rd.get("office"))
+                    and _text_or_null(rd.get("number")) and (rd.get("office") is not None or rd.get("number") is not None)):
+                errors.append(f"{tag}.registration_declared: oggetto {{office, number, ref}} con ref al messaggio e almeno ufficio o numero, oppure null")
+            elif cat in UNREGISTERED and rd.get("number") is not None:
+                errors.append(f"{tag}.registration_declared: know-how e segreti commerciali non hanno numero di registrazione")
+
+        # cessioni (trasferimenti di titolarità), distinte dalle licenze
+        tr = a.get("transfers")
+        if tr is not None:
+            if not isinstance(tr, list):
+                errors.append(f"{tag}.transfers: elenco oppure null")
+            else:
+                for t in tr:
+                    if not (isinstance(t, dict) and _text(t.get("ref")) and _text_or_null(t.get("assignor"))
+                            and _text_or_null(t.get("assignee"))
+                            and (t.get("date") is None or _iso(t.get("date")))):
+                        errors.append(f"{tag}.transfers: ogni voce richiede ref, assignor e assignee (testo o null) e date valida o null")
+
         # scadenza
         exp = a.get("expiry")
         if exp is not None:

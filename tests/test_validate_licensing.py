@@ -249,6 +249,18 @@ class ValidateLicensing(unittest.TestCase):
         c["evidence"][0]["ref"] = "Messaggio dell'utente: il partner dice licenza"
         self.bad(a, "senza testo esaminato usare DA_CONFERMARE")
 
+    def test_user_role_consideration_and_term_start(self):
+        a = sample(); self.assertEqual(con(a, "LIC-01")["user_role"], "licenziante")
+        self.assertEqual(validate(a), [])
+        con(a, "LIC-01")["user_role"] = "proprietario"
+        self.bad(a, "user_role")
+        # scenario 09: corrispettivo una tantum di una cessione in clauses.consideration, non in royalty
+        a = sample(); con(a, "LIC-04")["clauses"]["consideration"] = "Corrispettivo una tantum (testo dell'estratto)"
+        self.assertEqual(validate(a), [])
+        con(a, "LIC-04")["clauses"]["consideration"] = 0
+        self.bad(a, "clauses.consideration")
+        a = sample(); con(a, "LIC-04")["clauses"]["term_start"] = ""
+        self.bad(a, "clauses.term_start")
 
 if __name__ == "__main__":
     unittest.main()

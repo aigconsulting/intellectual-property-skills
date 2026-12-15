@@ -295,7 +295,8 @@ class ValidateProtectionStrategy(unittest.TestCase):
             self.bad(a, "COMPLETO incompatibile con asset")
 
     def test_complete_rejected_with_unverified_sources_or_options(self):
-        a = complete(); a["sources"].append(item(sample(), "sources", "SRC-02"))
+        a = complete(); src = item(sample(), "sources", "SRC-02"); src.update({"id": "SRC-03", "category": "documento_azienda"})
+        a["sources"].append(src)
         self.bad(a, "fonti assenti o non verificate")
         a = complete(); a["sources"] = []
         self.bad(a, "fonti assenti o non verificate")
@@ -337,6 +338,41 @@ class ValidateProtectionStrategy(unittest.TestCase):
         # rifiutato: un importo senza fonte elencata
         o = a["options"][0]; o["cost"] = {"amount": 100, "currency": "EUR", "source_ref": None}
         self.bad(a, "nessun importo a memoria")
+
+    def test_user_declaration_for_not_applicable_does_not_block_complete(self):
+        # scenario 10: l'utente dichiara che marchio, design e diritto d'autore non riguardano il processo
+        a = complete(); a["sources"].append(item(sample(), "sources", "SRC-02"))
+        for o in a["options"]:
+            if o["status"] == "NON_APPLICABILE":
+                o["source_refs"] = ["SRC-02"]
+        self.assertEqual(validate(a), [])
+        # rifiutato: la stessa dichiarazione come fonte di un'opzione VERIFICATO (fatto, non scelta)
+        a["options"][0]["source_refs"] = ["SRC-01", "SRC-02"]
+        self.bad(a, "fonti assenti o non verificate")
+
+    def test_conflict_values_hold_amounts(self):
+        # scenario 04: gli importi in conflitto vanno in conflicts[].values, non nel testo
+        a = sample(); a["sources"] += [
+            {"id": "SRC-03", "category": "tariffario_ufficiale", "name": "Tariffario A (sintetico)", "reference": "Tariffario salvato (sintetico)",
+             "date": "2026-02-20", "examined": True, "status": "VERIFICATO", "gaps": []},
+            {"id": "SRC-04", "category": "tariffario_ufficiale", "name": "Tariffario B (sintetico)", "reference": "Tariffario salvato (sintetico)",
+             "date": "2026-02-27", "examined": True, "status": "VERIFICATO", "gaps": []}]
+        o = item(a, "options", "OP-01"); o["source_refs"] = ["SRC-01", "SRC-03", "SRC-04"]; o["status"] = "CONFLITTO_FONTI"
+        o["conflicts"] = [{"topic": "cost", "sources": ["SRC-03", "SRC-04"],
+                           "values": [{"source_ref": "SRC-03", "amount": 50, "currency": "EUR"},
+                                      {"source_ref": "SRC-04", "amount": 120, "currency": "EUR"}]}]
+        self.assertEqual(validate(a), [])
+        o["conflicts"][0]["values"][1]["source_ref"] = "SRC-01"
+        self.bad(a, "conflicts.values")
+
+    def test_redirect_to(self):
+        a = sample(); a["options"] = []; a["sources"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
+        a["context"].update({"scope_status": "NON_APPLICABILE", "redirect_to": "ip-licensing-reviewer"})
+        self.assertEqual(validate(a), [])
+        a["context"]["redirect_to"] = "consulente"
+        self.bad(a, "context.redirect_to")
+        a = sample(); a["context"]["redirect_to"] = "ip-licensing-reviewer"
+        self.bad(a, "ammesso solo con scope_status NON_APPLICABILE")
 
 
 if __name__ == "__main__":

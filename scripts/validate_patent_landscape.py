@@ -97,6 +97,7 @@ def validate(doc):
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")

@@ -126,6 +126,7 @@ def validate(doc):
     scope_status = ctx.get("scope_status")
     if scope_status is not None and scope_status != "NON_APPLICABILE":
         errors.append("context.scope_status: assente oppure NON_APPLICABILE")
+    ic.check_redirect(ctx, errors)
 
     outcome = doc.get("outcome")
     blocked = outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI")
@@ -320,6 +321,14 @@ def validate(doc):
         for f in ("identifier", "sign_text", "owner", "territory", "legal_status"):
             if not _text_or_null(p.get(f)):
                 errors.append(f"{tag}.{f}: testo oppure null se ignoto (mai segnaposto né 0)")
+        # classi e frammenti del segno riferiti dall'utente (documento non fornito): alla lettera, mai in classes o sign_text
+        if not _text_list_or_null(p.get("declared_classes")):
+            errors.append(f"{tag}.declared_classes: elenco di testi come dichiarati dall'utente oppure null/assente")
+        if not _text_or_null(p.get("declared_sign_fragment")):
+            errors.append(f"{tag}.declared_sign_fragment: testo come dichiarato dall'utente oppure null/assente")
+        if (p.get("declared_classes") or p.get("declared_sign_fragment")) and not any(
+                isinstance(e, dict) and e.get("kind") == "dichiarazione" for e in (p.get("evidence") or [])):
+            errors.append(f"{tag}: declared_classes e declared_sign_fragment richiedono un'evidenza dichiarazione con riferimento al messaggio")
         if not _text_list_or_null(p.get("classes")):
             errors.append(f"{tag}.classes: elenco di testi come riportato dalla fonte oppure null se ignote")
         ident = p.get("identifier")

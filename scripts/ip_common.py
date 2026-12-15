@@ -89,3 +89,18 @@ def conflict_sources_ok(evidence, doc_kinds=("contratto", "documento", "registro
     examined = {e.get("ref") for e in ev if e.get("examined") is True and e.get("kind") in doc_kinds}
     declared = [e for e in ev if e.get("kind") == "dichiarazione"]
     return bool(examined) and (len(examined) >= 2 or bool(declared))
+
+
+SKILLS = {"ip-asset-inventory", "ip-licensing-reviewer", "ip-patent-landscape", "ip-protection-strategist",
+          "ip-trademark-design-navigator"}
+
+
+def check_redirect(ctx, errors):
+    """context.redirect_to: skill del repo a cui si rinvia una richiesta fuori ambito (solo con scope_status NON_APPLICABILE)."""
+    r = ctx.get("redirect_to")
+    if r is None:
+        return
+    if r not in SKILLS:
+        errors.append(f"context.redirect_to: una tra {sorted(SKILLS)} oppure null/assente")
+    if ctx.get("scope_status") != "NON_APPLICABILE":
+        errors.append("context.redirect_to: ammesso solo con scope_status NON_APPLICABILE (richiesta fuori ambito)")
