@@ -3,7 +3,10 @@
     "company": "Conserve Demo S.r.l. (dato sintetico)",
     "asset_id": "IP-02",
     "technology_scope": "Processo di confezionamento in atmosfera protettiva di conserve vegetali (dato sintetico)",
-    "territories": ["Italia", "Unione europea"],
+    "territories": [
+      "Italia",
+      "Unione europea"
+    ],
     "as_of": "2026-03-01"
   },
   "outcome": "PARZIALE",
@@ -31,7 +34,21 @@
       "examined": false,
       "reference": null,
       "status": "MANCANTE",
-      "gaps": ["Nessuna ricerca in letteratura scientifica o tecnica eseguita o documentata"]
+      "gaps": [
+        "Nessuna ricerca in letteratura scientifica o tecnica eseguita o documentata"
+      ]
+    },
+    {
+      "id": "DB-03",
+      "category": "registro_stato_giuridico",
+      "name": "Registro dello stato giuridico (dato sintetico)",
+      "query": null,
+      "classifications": null,
+      "search_date": "2026-02-26",
+      "examined": true,
+      "reference": "Estratto del registro per il numero di PD-01, consultato il 2026-02-26 e incollato dall'utente (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
     }
   ],
   "documents": [
@@ -45,11 +62,24 @@
       "publication_date": "2021-05",
       "legal_status": "In vita secondo il registro esaminato",
       "legal_status_date": "2026-02-26",
-      "found_in": ["DB-01"],
+      "found_in": [
+        "DB-01",
+        "DB-03"
+      ],
       "conflicts": [],
       "evidence": [
-        {"ref": "Pubblicazione esaminata (dato sintetico)", "kind": "documento", "date": "2026-02-26", "examined": true},
-        {"ref": "Registro giuridico consultato (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+        {
+          "ref": "Pubblicazione esaminata (dato sintetico)",
+          "kind": "documento",
+          "date": "2026-02-26",
+          "examined": true
+        },
+        {
+          "ref": "Registro giuridico consultato (dato sintetico)",
+          "kind": "registro",
+          "date": "2026-02-26",
+          "examined": true
+        }
       ],
       "status": "VERIFICATO",
       "gaps": []
@@ -67,10 +97,18 @@
       "found_in": [],
       "conflicts": [],
       "evidence": [
-        {"ref": "Messaggio dell'utente: brevetto di un concorrente visto in fiera, numero non ricordato", "kind": "dichiarazione", "date": "2026-02-27", "examined": false}
+        {
+          "ref": "Messaggio dell'utente: brevetto di un concorrente visto in fiera, numero non ricordato",
+          "kind": "dichiarazione",
+          "date": "2026-02-27",
+          "examined": false
+        }
       ],
       "status": "DICHIARATO",
-      "gaps": ["Numero di pubblicazione", "Documento non fornito né esaminato"]
+      "gaps": [
+        "Numero di pubblicazione",
+        "Documento non fornito né esaminato"
+      ]
     },
     {
       "id": "PD-03",
@@ -82,16 +120,36 @@
       "publication_date": "2019",
       "legal_status": null,
       "legal_status_date": null,
-      "found_in": ["DB-01"],
+      "found_in": [
+        "DB-01"
+      ],
       "conflicts": [
-        {"topic": "legal_status", "sources": ["Registro A (dato sintetico)", "Registro B (dato sintetico)"]}
+        {
+          "topic": "legal_status",
+          "sources": [
+            "Registro A (dato sintetico)",
+            "Registro B (dato sintetico)"
+          ]
+        }
       ],
       "evidence": [
-        {"ref": "Registro A (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true},
-        {"ref": "Registro B (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+        {
+          "ref": "Registro A (dato sintetico)",
+          "kind": "registro",
+          "date": "2026-02-26",
+          "examined": true
+        },
+        {
+          "ref": "Registro B (dato sintetico)",
+          "kind": "registro",
+          "date": "2026-02-26",
+          "examined": true
+        }
       ],
       "status": "CONFLITTO_FONTI",
-      "gaps": ["Stabilire lo stato giuridico con la fonte ufficiale più aggiornata"]
+      "gaps": [
+        "Stabilire lo stato giuridico con la fonte ufficiale più aggiornata"
+      ]
     }
   ],
   "search_gaps": [

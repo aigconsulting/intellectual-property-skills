@@ -21,9 +21,9 @@ def complete():
     a["outcome"] = "COMPLETO"
     a.pop("outcome_reason")
     a["search_gaps"] = []
-    rs04 = dict(item(a, "searches", "RS-01"), id="RS-04", category="registro_nazionale_ufficiale",
+    rs05 = dict(item(a, "searches", "RS-01"), id="RS-05", category="registro_nazionale_ufficiale",
                 name="Registro nazionale dei marchi (dato sintetico)", territory="Italia")
-    a["searches"] = [item(a, "searches", "RS-01"), item(a, "searches", "RS-02"), rs04]
+    a["searches"] = [item(a, "searches", "RS-01"), item(a, "searches", "RS-02"), item(a, "searches", "RS-04"), rs05]
     a["goods_services"] = [item(a, "goods_services", "GS-01")]
     a["results"] = [item(a, "results", "TM-01")]
     return a
@@ -36,7 +36,7 @@ def complete_design():
                          "disclosure_status": "avvenuta",
                          "disclosure_ref": "Messaggio dell'utente del 2026-03-01 (dato sintetico)"})
     item(a, "searches", "RS-01")["search_type"] = "figurativa"
-    item(a, "searches", "RS-04")["search_type"] = "figurativa"
+    item(a, "searches", "RS-05")["search_type"] = "figurativa"
     a["disclosures"] = [{"id": "DV-01", "kind": "fiera", "description": "Presentazione a una fiera (sintetico)",
                          "date": "2025-10", "territory": "Italia", "reference": "Catalogo della fiera esaminato (sintetico)",
                          "examined": True, "status": "VERIFICATO", "gaps": []}]
@@ -311,9 +311,10 @@ class ValidateTrademarkNavigator(unittest.TestCase):
     def test_complete_requires_official_register_and_search_types(self):
         a = complete(); item(a, "searches", "RS-01")["category"] = "banca_dati_commerciale"
         self.bad(a, "territori senza una ricerca verificata in un registro ufficiale (Unione europea)")
-        a["searches"] = [d for d in a["searches"] if d["id"] != "RS-04"]
+        a["searches"] = [d for d in a["searches"] if d["id"] not in ("RS-04", "RS-05")]
+        item(a, "results", "TM-01")["found_in"] = ["RS-01"]
         self.bad(a, "l'assenza di una ricerca verificata in un registro ufficiale")
-        a = complete(); item(a, "searches", "RS-04")["search_type"] = "per_titolare"
+        a = complete(); item(a, "searches", "RS-05")["search_type"] = "per_titolare"
         item(a, "searches", "RS-01")["search_type"] = "per_titolare"
         self.bad(a, "tipi di ricerca non eseguiti in un registro ufficiale (testuale)")
         a["not_applicable_search_types"] = ["testuale"]
@@ -323,20 +324,20 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         a["not_applicable_search_types"] = ["inventato"]
         self.bad(a, "not_applicable_search_types")
         a = complete_design(); item(a, "searches", "RS-01")["search_type"] = "testuale"
-        item(a, "searches", "RS-04")["search_type"] = "testuale"
+        item(a, "searches", "RS-05")["search_type"] = "testuale"
         self.bad(a, "(figurativa)")
 
     def test_complete_requires_each_territory_covered(self):
         # scenari 01 e 10: Italia e UE indicate, solo il registro UE consultato -> PARZIALE, mai COMPLETO
-        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-04"]
+        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-05"]
         self.bad(a, "territori senza una ricerca verificata in un registro ufficiale (Italia)")
         a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Registro nazionale non consultato"; a["search_gaps"] = ["Italia"]
         self.assertEqual(validate(a), [])
         # ricerca nazionale presente ma di tipo diverso da quello richiesto: non copre il territorio
-        a = complete(); item(a, "searches", "RS-04")["search_type"] = "per_titolare"
+        a = complete(); item(a, "searches", "RS-05")["search_type"] = "per_titolare"
         self.bad(a, "(Italia)")
         # territori solo UE: basta la ricerca nel registro UE
-        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-04"]
+        a = complete(); a["searches"] = [d for d in a["searches"] if d["id"] != "RS-05"]
         a["context"]["territories"] = ["Unione europea"]
         self.assertEqual(validate(a), [])
 
@@ -359,6 +360,17 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         self.bad(a, "id duplicato")
         a = sample(); a["goods_services"][0]["id"] = "G1"
         self.bad(a, "GS-nn")
+
+    def test_register_lookup_without_query(self):
+        # consultazione puntuale del registro (estratto incollato e datato): VERIFICATO con query null (ammesso)
+        a = sample(); self.assertIsNone(item(a, "searches", "RS-04")["query"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: nessun result la cita in found_in
+        item(a, "results", "TM-01")["found_in"] = [x for x in item(a, "results", "TM-01")["found_in"] if x != "RS-04"]
+        self.bad(a, "solo se almeno un")
+        # rifiutato: query null per una ricerca che non è una consultazione
+        b = sample(); item(b, "searches", "RS-04")["search_type"] = "testuale"
+        self.bad(b, "query null solo per una consultazione_per_numero")
 
 
 if __name__ == "__main__":

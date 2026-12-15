@@ -29,7 +29,7 @@ REPRESENTATIONS = {"denominativo", "figurativo", "misto", "tridimensionale", "so
 SEARCH_CATEGORIES = {"registro_ue_ufficiale", "registro_nazionale_ufficiale", "registro_internazionale_ufficiale",
                      "classificazione_ufficiale", "banca_dati_commerciale", "ricerca_web", "altro"}
 OFFICIAL_REGISTERS = {"registro_ue_ufficiale", "registro_nazionale_ufficiale", "registro_internazionale_ufficiale"}
-SEARCH_TYPES = {"testuale", "figurativa", "classificazione", "per_titolare", "altro"}
+SEARCH_TYPES = {"testuale", "figurativa", "classificazione", "per_titolare", "consultazione_per_numero", "altro"}
 RESULT_KINDS = {"marchio", "design", "domanda", "altro"}
 EVIDENCE_KINDS = {"documento", "registro", "dichiarazione"}
 CONFLICT_TOPICS = {"legal_status", "owner", "classes", "filing_date"}
@@ -144,6 +144,7 @@ def validate(doc):
     elif not searches and not (blocked and _text(doc.get("outcome_reason"))):
         errors.append("searches: elenco vuoto ammesso solo con esito BLOCCATO_DA_DATI o BLOCCATO_DA_FONTI e outcome_reason (nessuna ricerca segnaposto)")
     rs = {}
+    lookups = []
     verified_searches = []
     all_searches_verified = bool(searches)
     for n, d in enumerate(searches):
@@ -179,11 +180,16 @@ def validate(doc):
         if not isinstance(d.get("examined"), bool):
             errors.append(f"{tag}.examined: true o false (risultati esaminati o solo citati)")
         if status == "VERIFICATO":
-            if not (d.get("examined") is True and sd is not None and d.get("query") is not None
+            # consultazione puntuale di un registro per numero (estratto): query non necessaria, purché esaminata,
+            # datata, con riferimento e citata da almeno un risultato (found_in)
+            lookup = d.get("search_type") == "consultazione_per_numero" and d.get("query") is None
+            if not (d.get("examined") is True and sd is not None and (d.get("query") is not None or lookup)
                     and d.get("reference") is not None):
-                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL)")
+                errors.append(f"{tag}: VERIFICATO richiede ricerca esaminata (examined true), con data, query e riferimento ai risultati (esportazione, schermata, URL); query null solo per una consultazione_per_numero")
             else:
                 verified_searches.append(d)
+                if lookup:
+                    lookups.append(did)
         else:
             all_searches_verified = False
         if status == "DICHIARATO":
@@ -392,6 +398,11 @@ def validate(doc):
             all_results_verified = False
             if not _gaps_ok(p.get("gaps")):
                 errors.append(f"{tag}.gaps: lacune richieste per un risultato non verificato")
+
+    found_all = {x for p in results if isinstance(p, dict) and isinstance(p.get("found_in"), list) for x in p["found_in"]}
+    for did in lookups:
+        if did not in found_all:
+            errors.append(f"{did}: una consultazione per numero senza query è VERIFICATO solo se almeno un risultato la cita in found_in")
 
     sg = doc.get("search_gaps")
     if not (isinstance(sg, list) and all(_text(g) for g in sg)):

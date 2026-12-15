@@ -6,7 +6,10 @@
     "sign_text": "DEMOCONSERVE (segno sintetico)",
     "representation": "denominativo",
     "design_features": null,
-    "territories": ["Italia", "Unione europea"],
+    "territories": [
+      "Italia",
+      "Unione europea"
+    ],
     "disclosure_status": null,
     "disclosure_ref": null,
     "as_of": "2026-03-01"
@@ -54,7 +57,23 @@
       "examined": false,
       "reference": null,
       "status": "MANCANTE",
-      "gaps": ["Nessuna ricerca nel registro nazionale eseguita o documentata"]
+      "gaps": [
+        "Nessuna ricerca nel registro nazionale eseguita o documentata"
+      ]
+    },
+    {
+      "id": "RS-04",
+      "category": "registro_ue_ufficiale",
+      "name": "Registro ufficiale dei marchi dell'UE (dato sintetico)",
+      "search_type": "consultazione_per_numero",
+      "query": null,
+      "classes_searched": null,
+      "territory": "Unione europea",
+      "search_date": "2026-02-26",
+      "examined": true,
+      "reference": "Estratto del registro per il numero di TM-01, consultato il 2026-02-26 (dato sintetico)",
+      "status": "VERIFICATO",
+      "gaps": []
     }
   ],
   "goods_services": [
@@ -76,7 +95,9 @@
       "declared_class": "Classe che l'utente ricorda come quella dei servizi commerciali (dato sintetico)",
       "reference": "Messaggio dell'utente del 2026-03-01 (dato sintetico)",
       "status": "DICHIARATO",
-      "gaps": ["Classe da verificare nella classificazione ufficiale"]
+      "gaps": [
+        "Classe da verificare nella classificazione ufficiale"
+      ]
     }
   ],
   "disclosures": [],
@@ -87,16 +108,31 @@
       "identifier": "XX-DEMO-TM-0001 (identificativo sintetico, non reale)",
       "sign_text": "Segno sintetico trovato",
       "owner": "Titolare Demo S.p.A. (sintetico)",
-      "classes": ["Classe XX (sintetico)"],
+      "classes": [
+        "Classe XX (sintetico)"
+      ],
       "territory": "Unione europea",
       "filing_date": "2021-05",
       "legal_status": "In vita secondo il registro esaminato",
       "legal_status_date": "2026-02-26",
-      "found_in": ["RS-01"],
+      "found_in": [
+        "RS-01",
+        "RS-04"
+      ],
       "source_conflicts": [],
       "evidence": [
-        {"ref": "Scheda del risultato esaminata (dato sintetico)", "kind": "documento", "date": "2026-02-26", "examined": true},
-        {"ref": "Registro consultato (dato sintetico)", "kind": "registro", "date": "2026-02-26", "examined": true}
+        {
+          "ref": "Scheda del risultato esaminata (dato sintetico)",
+          "kind": "documento",
+          "date": "2026-02-26",
+          "examined": true
+        },
+        {
+          "ref": "Registro consultato (dato sintetico)",
+          "kind": "registro",
+          "date": "2026-02-26",
+          "examined": true
+        }
       ],
       "status": "VERIFICATO",
       "gaps": []
@@ -115,10 +151,18 @@
       "found_in": [],
       "source_conflicts": [],
       "evidence": [
-        {"ref": "Messaggio dell'utente: marchio di un concorrente visto in un PDF non allegato (dato sintetico)", "kind": "dichiarazione", "date": "2026-03-01", "examined": false}
+        {
+          "ref": "Messaggio dell'utente: marchio di un concorrente visto in un PDF non allegato (dato sintetico)",
+          "kind": "dichiarazione",
+          "date": "2026-03-01",
+          "examined": false
+        }
       ],
       "status": "DICHIARATO",
-      "gaps": ["Numero di domanda o registrazione", "Documento non fornito né esaminato"]
+      "gaps": [
+        "Numero di domanda o registrazione",
+        "Documento non fornito né esaminato"
+      ]
     }
   ],
   "search_gaps": [

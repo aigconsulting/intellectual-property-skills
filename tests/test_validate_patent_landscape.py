@@ -159,6 +159,7 @@ class ValidatePatentLandscape(unittest.TestCase):
     def test_partial_needs_verified_search(self):
         a = sample(); item(a, "databases", "DB-01").update({"status": "DICHIARATO", "examined": False, "gaps": ["Risultati non forniti"]})
         a["documents"] = [p for p in a["documents"] if p["id"] == "PD-02"]
+        a["databases"] = [d for d in a["databases"] if d["id"] != "DB-03"]
         self.bad(a, "PARZIALE richiede almeno una ricerca verificata")
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
@@ -209,7 +210,7 @@ class ValidatePatentLandscape(unittest.TestCase):
         self.bad(a, "documenti e famiglie tutti VERIFICATO")
 
     def test_complete_requires_required_categories_unless_not_applicable(self):
-        a = complete(); a["databases"] = [item(a, "databases", "DB-01")]
+        a = complete(); a["databases"] = [item(a, "databases", "DB-01"), item(a, "databases", "DB-03")]
         self.bad(a, "categorie di banca dati non interrogate (letteratura_non_brevettuale)")
         a["not_applicable_categories"] = ["letteratura_non_brevettuale"]
         self.assertEqual(validate(a), [])
@@ -318,6 +319,17 @@ class ValidatePatentLandscape(unittest.TestCase):
         # un documento brevettuale resta senza deroga: identifier obbligatorio per VERIFICATO
         b = copy.deepcopy(a); item(b, "documents", "PD-02")["kind"] = "documento"
         self.bad(b, "VERIFICATO richiede identifier")
+
+    def test_register_lookup_without_query(self):
+        # consultazione puntuale del registro (estratto incollato e datato): VERIFICATO con query null (ammesso)
+        a = sample(); self.assertIsNone(item(a, "databases", "DB-03")["query"])
+        self.assertEqual(validate(a), [])
+        # rifiutato: nessun document la cita in found_in
+        item(a, "documents", "PD-01")["found_in"] = [x for x in item(a, "documents", "PD-01")["found_in"] if x != "DB-03"]
+        self.bad(a, "solo se almeno un")
+        # rifiutato: query null per una ricerca che non è una consultazione
+        b = sample(); item(b, "databases", "DB-03")["category"] = "brevetti_ufficiale"
+        self.bad(b, "query null solo per una consultazione registro_stato_giuridico")
 
 
 if __name__ == "__main__":
