@@ -331,6 +331,16 @@ class ValidatePatentLandscape(unittest.TestCase):
         b = sample(); item(b, "databases", "DB-03")["category"] = "brevetti_ufficiale"
         self.bad(b, "query null solo per una consultazione registro_stato_giuridico")
 
+    def test_conflict_only_on_same_territorial_scope(self):
+        # ammesso: due registri esaminati sullo stesso ambito con stato diverso (esempio PD-03)
+        self.assertEqual(validate(sample()), [])
+        # rifiutato: brevetto europeo e convalida nazionale (scenario 04) non sono un conflitto
+        a = sample(); p = item(a, "documents", "PD-03")
+        p["evidence"][1]["territory"] = "Convalida italiana (dato sintetico)"
+        self.bad(a, "non sono un conflitto fra fonti")
+        a = sample(); item(a, "documents", "PD-01")["legal_status_territory"] = ""
+        self.bad(a, "legal_status_territory")
+
 
 if __name__ == "__main__":
     unittest.main()

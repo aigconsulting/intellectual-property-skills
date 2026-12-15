@@ -79,3 +79,13 @@ def check_outcome(doc, errors, *, has_object, has_cited_source, has_result, bloc
             errors.append("outcome PARZIALE senza lacune che impediscano COMPLETO: l'esito è COMPLETO (precedenza degli esiti)")
     elif outcome == "COMPLETO":
         errors.extend(blockers)
+
+
+def conflict_sources_ok(evidence, doc_kinds=("contratto", "documento", "registro")):
+    """CONFLITTO_FONTI ammesso solo con almeno una fonte documentale esaminata e, in più, una seconda fonte documentale
+    esaminata e distinta oppure una dichiarazione che la contraddice (dichiarazione contro testo esaminato). Due sole
+    dichiarazioni o un'opinione dell'utente senza testo restano DA_CONFERMARE."""
+    ev = [e for e in evidence if isinstance(e, dict)]
+    examined = {e.get("ref") for e in ev if e.get("examined") is True and e.get("kind") in doc_kinds}
+    declared = [e for e in ev if e.get("kind") == "dichiarazione"]
+    return bool(examined) and (len(examined) >= 2 or bool(declared))

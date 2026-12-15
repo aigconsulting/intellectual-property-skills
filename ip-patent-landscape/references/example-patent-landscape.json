@@ -62,6 +62,7 @@
       "publication_date": "2021-05",
       "legal_status": "In vita secondo il registro esaminato",
       "legal_status_date": "2026-02-26",
+      "legal_status_territory": "Brevetto europeo (dato sintetico)",
       "found_in": [
         "DB-01",
         "DB-03"
@@ -94,6 +95,7 @@
       "publication_date": null,
       "legal_status": null,
       "legal_status_date": null,
+      "legal_status_territory": null,
       "found_in": [],
       "conflicts": [],
       "evidence": [
@@ -120,6 +122,7 @@
       "publication_date": "2019",
       "legal_status": null,
       "legal_status_date": null,
+      "legal_status_territory": "Brevetto europeo (dato sintetico)",
       "found_in": [
         "DB-01"
       ],
@@ -137,13 +140,15 @@
           "ref": "Registro A (dato sintetico)",
           "kind": "registro",
           "date": "2026-02-26",
-          "examined": true
+          "examined": true,
+          "territory": "Brevetto europeo (dato sintetico)"
         },
         {
           "ref": "Registro B (dato sintetico)",
           "kind": "registro",
           "date": "2026-02-26",
-          "examined": true
+          "examined": true,
+          "territory": "Brevetto europeo (dato sintetico)"
         }
       ],
       "status": "CONFLITTO_FONTI",

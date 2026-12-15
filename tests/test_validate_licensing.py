@@ -235,6 +235,20 @@ class ValidateLicensing(unittest.TestCase):
         con(a, "LIC-02")["clauses"]["royalty"] = ""
         self.bad(a, "clauses.royalty")
 
+    def test_conflict_needs_examined_text(self):
+        # due versioni esaminate dello stesso accordo in un solo LIC con conflicts (ammesso, esempio LIC-03)
+        self.assertEqual(validate(sample()), [])
+        # dichiarazione dell'utente contro testo esaminato (scenario 9): CONFLITTO_FONTI ammesso
+        a = sample(); c = con(a, "LIC-03")
+        c["evidence"] = [c["evidence"][0], {"ref": "Messaggio dell'utente: è una licenza", "kind": "dichiarazione",
+                                             "date": "2026-03-01", "examined": False}]
+        self.assertEqual(validate(a), [])
+        # rifiutato: due sole dichiarazioni senza testo (scenario 12: DA_CONFERMARE)
+        for e in c["evidence"]:
+            e.update({"kind": "dichiarazione", "examined": False}); e.pop("scope", None)
+        c["evidence"][0]["ref"] = "Messaggio dell'utente: il partner dice licenza"
+        self.bad(a, "senza testo esaminato usare DA_CONFERMARE")
+
 
 if __name__ == "__main__":
     unittest.main()

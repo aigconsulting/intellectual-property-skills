@@ -133,6 +133,29 @@ def validate(doc):
                 if e.get("date") is not None:
                     has_result = True
 
+        # titolari indicati da ciascuna fonte (dichiarazione o documento), per titolari divergenti
+        obs = a.get("owners_by_source")
+        owners = set()
+        if obs is not None:
+            if not (isinstance(obs, list) and obs):
+                errors.append(f"{tag}.owners_by_source: elenco non vuoto di {{owner, source_ref}} oppure null/assente")
+            else:
+                refs = {e.get("ref") for e in evidence if isinstance(e, dict)}
+                for o in obs:
+                    if not (isinstance(o, dict) and _text(o.get("owner")) and _text(o.get("source_ref"))):
+                        errors.append(f"{tag}.owners_by_source: ogni voce richiede owner e source_ref (testo)")
+                        continue
+                    if o["source_ref"] not in refs:
+                        errors.append(f"{tag}.owners_by_source: source_ref deve essere il ref di un'evidenza dell'asset")
+                    owners.add(o["owner"].strip().lower())
+        if len(owners) >= 2 and status != "CONFLITTO_FONTI":
+            errors.append(f"{tag}.status: fonti che indicano titolari diversi richiedono CONFLITTO_FONTI")
+        if status == "CONFLITTO_FONTI":
+            if a.get("verified_owner") is not None:
+                errors.append(f"{tag}.verified_owner: in conflitto fra fonti resta null (non scegliere il documento più recente)")
+            if not ic.conflict_sources_ok(evidence):
+                errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno un documento esaminato in contrasto con un secondo documento esaminato o con una dichiarazione; senza documenti esaminati usare DA_CONFERMARE")
+
         # titolarità
         if a.get("verified_owner") is not None:
             if not any(e.get("date") is not None and e.get("kind") in ("registro", "contratto", "documento") for e in examined):

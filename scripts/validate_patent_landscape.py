@@ -257,6 +257,15 @@ def validate(doc):
                 examined.append(e)
                 if e.get("date") is not None:
                     doc_result = True
+        if not _text_or_null(p.get("legal_status_territory")):
+            errors.append(f"{tag}.legal_status_territory: ambito territoriale dello stato giuridico (testo) oppure null/assente")
+        for e in evidence:
+            if isinstance(e, dict) and not _text_or_null(e.get("territory")):
+                errors.append(f"{tag}.evidence.territory: ambito territoriale della fonte (testo) oppure null/assente")
+        if any(isinstance(k, dict) and k.get("topic") == "legal_status" for k in conflicts):
+            terrs = {e["territory"].strip().lower() for e in examined if isinstance(e.get("territory"), str)}
+            if len(terrs) > 1:
+                errors.append(f"{tag}.conflicts: stati giuridici di ambiti territoriali diversi ({', '.join(sorted(terrs))}) non sono un conflitto fra fonti: registrare ogni ambito (per esempio la convalida nazionale) come documento distinto con legal_status_territory")
         if status == "CONFLITTO_FONTI":
             if len({e["ref"] for e in examined}) < 2:
                 errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno due fonti documentali distinte esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")

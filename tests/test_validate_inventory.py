@@ -75,7 +75,21 @@ class ValidateInventory(unittest.TestCase):
         self.bad(a, "fuori dal vocabolario")
         a = sample(); i = asset(a, "IP-02"); i["status"] = "CONFLITTO_FONTI"; i["verified_owner"] = None
         i["gaps"] = ["risolvere il conflitto fra documenti"]
+        # rifiutato: solo una dichiarazione, nessun documento esaminato (è DA_CONFERMARE)
+        self.bad(a, "CONFLITTO_FONTI richiede almeno un documento esaminato")
+        # ammesso: due documenti esaminati con titolari diversi, titolari per fonte, verificato null (scenario 10)
+        i["evidence"] = [
+            {"ref": "Estratto della domanda, 2025-06-10 (sintetico)", "kind": "documento", "date": "2025-06-10", "examined": True},
+            {"ref": "Contratto di cessione, 2025-11-03 (sintetico)", "kind": "contratto", "date": "2025-11-03", "examined": True}]
+        i["owners_by_source"] = [
+            {"owner": "Demo Conserve S.r.l. (sintetico)", "source_ref": "Estratto della domanda, 2025-06-10 (sintetico)"},
+            {"owner": "Demo Holding S.p.A. (sintetico)", "source_ref": "Contratto di cessione, 2025-11-03 (sintetico)"}]
         self.assertEqual(validate(a), [])
+        # rifiutato: titolari diversi per fonte senza CONFLITTO_FONTI, o con un titolare verificato scelto
+        i["status"] = "DICHIARATO"
+        self.bad(a, "titolari diversi richiedono CONFLITTO_FONTI")
+        i["status"] = "CONFLITTO_FONTI"; i["owners_by_source"][0]["source_ref"] = "Altro documento"
+        self.bad(a, "source_ref deve essere il ref")
 
     def test_unverified_needs_gaps(self):
         a = sample(); asset(a, "IP-03")["gaps"] = []

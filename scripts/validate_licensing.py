@@ -169,6 +169,8 @@ def validate(doc):
         if any(e.get("kind") == "contratto" and e.get("date") is not None for e in examined):
             any_contract_examined = True
 
+        if status == "CONFLITTO_FONTI" and not ic.conflict_sources_ok(evidence):
+            errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno un testo esaminato (contratto o documento) in contrasto con un secondo testo esaminato o con una dichiarazione; senza testo esaminato usare DA_CONFERMARE")
         if status == "VERIFICATO" and not any(e.get("date") is not None for e in examined):
             errors.append(f"{tag}: VERIFICATO richiede un contratto o documento esaminato e datato")
         if status == "DICHIARATO" and not any(isinstance(e, dict) and _text(e.get("ref")) for e in evidence):
