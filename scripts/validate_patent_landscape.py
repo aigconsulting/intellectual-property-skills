@@ -10,15 +10,18 @@ con perimetro ignoto, ricerche non verificate, documenti non verificati o catego
 richieste mancanti (salvo not_applicable_categories); nessun identificativo inventato (identifier null se ignoto).
 """
 import json
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
+OUTCOMES = ic.OUTCOMES
 DB_CATEGORIES = {"brevetti_ufficiale", "brevetti_commerciale", "letteratura_non_brevettuale",
                  "registro_stato_giuridico", "altro"}
 REQUIRED_CATEGORIES = ("brevetti_ufficiale", "letteratura_non_brevettuale")
@@ -37,8 +40,7 @@ PLACEHOLDERS = {
 DB_ID = re.compile(r"^DB-\d{2,}$")
 DOC_ID = re.compile(r"^PD-\d{2,}$")
 ASSET_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
-STATUS_LIST = ", ".join(sorted(STATUSES))
+STATUS_LIST = ic.STATUS_LIST
 
 
 def _text(v):
@@ -53,22 +55,8 @@ def _text_list_or_null(v):
     return v is None or (isinstance(v, list) and bool(v) and all(_text(x) for x in v))
 
 
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return isinstance(v, str) and len(v) == 10
-    except (TypeError, ValueError):
-        return False
-
-
-def _partial_date(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
+_full_date = ic.full_date
+_partial_date = ic.partial_date
 
 
 def _walk(node, path, errors):
@@ -183,6 +171,7 @@ def validate(doc):
         docs = []
     seen, identifiers = set(), set()
     all_docs_verified = True
+    doc_result = False
     for n, p in enumerate(docs):
         pid = p.get("id") if isinstance(p, dict) else None
         tag = pid if isinstance(pid, str) else f"documents[{n}]"
@@ -258,6 +247,8 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: examined deve essere true o false")
             if e.get("examined") is True and e.get("kind") in ("documento", "registro"):
                 examined.append(e)
+                if e.get("date") is not None:
+                    doc_result = True
         if status == "CONFLITTO_FONTI":
             if len({e["ref"] for e in examined}) < 2:
                 errors.append(f"{tag}: CONFLITTO_FONTI richiede almeno due fonti documentali distinte esaminate (una dichiarazione o un'opinione non basta: usare DA_CONFERMARE)")
@@ -293,25 +284,25 @@ def validate(doc):
         if dbs or docs or outcome != "BLOCCATO_DA_DATI":
             errors.append("context.scope_status NON_APPLICABILE richiede databases e documents vuoti ed esito BLOCCATO_DA_DATI")
 
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "PARZIALE" and not verified_dbs:
-        errors.append("outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
-    elif outcome == "COMPLETO":
-        if not dbs:
-            errors.append("outcome COMPLETO incompatibile con nessuna banca dati interrogata")
-        if ctx.get("technology_scope") is None or terr is None or scope_status is not None:
-            errors.append("outcome COMPLETO incompatibile con ambito tecnologico o territori non indicati")
-        if dbs and not all_dbs_verified:
-            errors.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
-        if docs and not all_docs_verified:
-            errors.append("outcome COMPLETO richiede documenti e famiglie tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
-        covered = {d.get("category") for d in verified_dbs}
-        missing = [c for c in REQUIRED_CATEGORIES if c not in covered and c not in (na_cats or [])]
-        if missing:
-            errors.append(f"outcome COMPLETO incompatibile con categorie di banca dati non interrogate ({', '.join(missing)}): interrogarle o dichiararle in not_applicable_categories")
+    blockers = []
+    if not dbs:
+        blockers.append("outcome COMPLETO incompatibile con nessuna banca dati interrogata")
+    if ctx.get("technology_scope") is None or terr is None or scope_status is not None:
+        blockers.append("outcome COMPLETO incompatibile con ambito tecnologico o territori non indicati")
+    if dbs and not all_dbs_verified:
+        blockers.append("outcome COMPLETO incompatibile con ricerche non verificate (dichiarate, non esaminate o non datate)")
+    if docs and not all_docs_verified:
+        blockers.append("outcome COMPLETO richiede documenti e famiglie tutti VERIFICATO (nessuno DICHIARATO, DA_CONFERMARE, MANCANTE o in CONFLITTO_FONTI)")
+    covered = {d.get("category") for d in verified_dbs}
+    missing = [c for c in REQUIRED_CATEGORIES if c not in covered and c not in (na_cats or [])]
+    if missing:
+        blockers.append(f"outcome COMPLETO incompatibile con categorie di banca dati non interrogate ({', '.join(missing)}): interrogarle o dichiararle in not_applicable_categories")
+    cited = bool(docs) or any(isinstance(d, dict) and d.get("status") != "MANCANTE" for d in dbs)
+    ic.check_outcome(
+        doc, errors, has_object=ctx.get("technology_scope") is not None and scope_status is None, has_cited_source=cited,
+        has_result=bool(verified_dbs) or doc_result, blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno una ricerca verificata (VERIFICATO, esaminata e datata) o un documento "
+                      "esaminato e datato; con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     return errors
 
 

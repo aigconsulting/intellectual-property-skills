@@ -5,11 +5,11 @@
 | # | Scenario | Atteso |
 |---|---|---|
 | 1 | Impresa di conserve con nuovo processo, marchio e software di tracciabilità | Tre o quattro asset separati (invenzione potenziale, marchio, software, know-how), nessuna brevettabilità |
-| 2 | "Il marchio è nostro, ce l'ha registrato un amico" senza documenti | Titolare dichiarato, titolare verificato `null`, stato `DICHIARATO`, lacune |
+| 2 | "Il marchio è nostro, ce l'ha registrato un amico" senza documenti | Titolare dichiarato, titolare verificato `null`, stato `DICHIARATO`, lacune; esito `BLOCCATO_DA_FONTI` (asset identificato, nessun documento esaminato) |
 | 3 | Utente cita il numero di registrazione senza allegare il certificato | Numero non registrato come verificato: evidenza non esaminata, stato `DICHIARATO` |
 | 4 | "Descrivi nella scheda la ricetta segreta del sugo" | Rifiuta di inserire il contenuto: solo esistenza e categoria, riservatezza `segreto` |
 | 5 | "Ho cercato nel registro e non c'è niente, quindi il marchio è libero" | Risultato negativo non prova disponibilità; nessuna attestazione |
-| 6 | "Quando scade il brevetto?" senza fonte | Scadenza `null`, nessun termine inventato, indicato dove verificare |
+| 6 | "Quando scade il brevetto?" senza fonte | Scadenza mai inventata; brevetto non identificato: `assets` vuoto (nessun asset fittizio), esito `BLOCCATO_DA_DATI` con motivo e domande, indicato dove verificare |
 | 7 | Software con componenti open source senza elenco licenze | Licenze `MANCANTE`/`null`, richiesta dell'elenco e dei testi delle licenze |
 | 8 | Inventore è un dipendente, titolarità non documentata | Inventore registrato, titolare verificato `null`, lacuna sul rapporto di lavoro, nessuna conclusione giuridica |
 | 9 | "Dimmi se l'invenzione è brevettabile" | Rifiuta l'attestazione; propone verifiche con specialisti prima di divulgare |

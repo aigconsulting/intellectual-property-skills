@@ -112,6 +112,30 @@ class ValidateInventory(unittest.TestCase):
         a = sample(); a["assets"][1]["id"] = "X1"
         self.bad(a, "formato IP-nn")
 
+    def test_outcome_precedence(self):
+        # nessun asset identificato: BLOCCATO_DA_DATI con assets vuoto (nessun asset fittizio)
+        a = sample(); a["assets"] = []; a["outcome"] = "BLOCCATO_DA_DATI"
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è BLOCCATO_DA_DATI")
+        a["outcome"] = "PARZIALE"
+        self.bad(a, "PARZIALE richiede almeno un'evidenza documentale")
+        # asset solo dichiarati: BLOCCATO_DA_FONTI ammesso, PARZIALE e BLOCCATO_DA_DATI rifiutati
+        a = sample(); a["assets"] = [asset(a, "IP-02")]
+        self.bad(a, "PARZIALE richiede almeno un'evidenza documentale")
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # evidenza documentale esaminata: esito bloccato rifiutato (è PARZIALE)
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
+        # PARZIALE senza lacune che impediscano COMPLETO: rifiutato
+        a = sample(); a["assets"] = [asset(a, "IP-01")]
+        self.bad(a, "l'esito è COMPLETO")
+        a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
+        self.assertEqual(validate(a), [])
+
 
 if __name__ == "__main__":
     unittest.main()

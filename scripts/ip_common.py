@@ -1,0 +1,81 @@
+"""Regole comuni ai validatori delle schede di proprietà intellettuale (vedi references/ip-contract.md).
+
+Solo libreria standard. Controlla forma, tracciabilità e coerenza di stati, fonti ed esiti, non il merito giuridico.
+Importato dai cinque validatori in scripts/; funziona anche con python3 -I da una copia isolata del repo, perché ogni
+validatore aggiunge la propria cartella a sys.path se l'import come pacchetto non riesce.
+"""
+import math
+import re
+from datetime import date
+
+# Vocabolario degli stati di skills-core 63b2779 (definizioni in references/ip-contract.md).
+STATUSES = {
+    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
+    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
+}
+STATUS_LIST = ", ".join(sorted(STATUSES))
+OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+BLOCKED = {"BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+
+
+def full_date(v):
+    """Data ISO completa AAAA-MM-GG."""
+    if not isinstance(v, str) or len(v) != 10:
+        return False
+    try:
+        date.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
+
+
+def partial_date(v):
+    """AAAA, AAAA-MM o AAAA-MM-GG."""
+    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
+        return False
+    try:
+        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
+        return True
+    except ValueError:
+        return False
+
+
+def finite_number(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def check_outcome(doc, errors, *, has_object, has_cited_source, has_result, blockers, no_result_msg):
+    """Precedenza unica degli esiti (references/ip-contract.md, «Esiti»).
+
+    has_object: l'oggetto della scheda è identificato (asset, contratto, ambito, segno, asset da proteggere);
+    has_cited_source: è citata o dichiarata almeno una fonte (ricerca, contratto, documento) da esaminare;
+    has_result: almeno un risultato poggia su una fonte esaminata e datata;
+    blockers: lacune che impediscono COMPLETO, già formulate come messaggi d'errore per COMPLETO;
+    no_result_msg: messaggio per un PARZIALE senza risultati.
+    """
+    outcome = doc.get("outcome")
+    if outcome not in OUTCOMES:
+        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
+        return
+    if outcome != "COMPLETO" and not (isinstance(doc.get("outcome_reason"), str) and doc["outcome_reason"].strip()):
+        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
+    if outcome == "BLOCCATO_DA_DATI":
+        if has_result:
+            errors.append("outcome BLOCCATO_DA_DATI incompatibile con un risultato da fonte esaminata: l'esito è PARZIALE (precedenza degli esiti)")
+        elif has_object or has_cited_source:
+            errors.append("outcome BLOCCATO_DA_DATI incompatibile con un oggetto identificato o una fonte citata o dichiarata: "
+                          "se l'unico ostacolo sono le fonti l'esito è BLOCCATO_DA_FONTI (precedenza degli esiti)")
+    elif outcome == "BLOCCATO_DA_FONTI":
+        if has_result:
+            errors.append("outcome BLOCCATO_DA_FONTI incompatibile con un risultato da fonte esaminata: l'esito è PARZIALE (precedenza degli esiti)")
+        elif not (has_object or has_cited_source):
+            errors.append("outcome BLOCCATO_DA_FONTI richiede un oggetto identificato o una fonte citata o dichiarata; "
+                          "senza nessuno dei due l'esito è BLOCCATO_DA_DATI (precedenza degli esiti)")
+    elif outcome == "PARZIALE":
+        if not has_result:
+            errors.append(no_result_msg)
+        elif not blockers:
+            errors.append("outcome PARZIALE senza lacune che impediscano COMPLETO: l'esito è COMPLETO (precedenza degli esiti)")
+    elif outcome == "COMPLETO":
+        errors.extend(blockers)

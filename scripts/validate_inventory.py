@@ -8,15 +8,17 @@ e mai VERIFICATO; campi non forniti null (mai segnaposti né 0); nessun campo di
 novità, libertà di attuazione o attestazione; un'iniziativa può dare più asset distinti.
 """
 import json
+import os
 import re
 import sys
-from datetime import date
 
-STATUSES = {
-    "VERIFICATO", "DICHIARATO", "DA_CONFERMARE", "NON_VERIFICABILE", "CONFLITTO_FONTI",
-    "IPOTESI", "PROPOSTA", "DECISIONE_APPROVATA", "MANCANTE", "NON_APPLICABILE",
-}
-OUTCOMES = {"COMPLETO", "PARZIALE", "BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"}
+try:
+    from scripts import ip_common as ic
+except ImportError:  # esecuzione diretta: python3 [-I] scripts/<validatore>.py scheda.json
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import ip_common as ic
+
+STATUSES = ic.STATUSES
 CATEGORIES = {"invenzione", "marchio", "design", "software", "opera", "know_how", "segreto_commerciale", "altro"}
 UNREGISTERED = {"know_how", "segreto_commerciale"}
 CONFIDENTIALITY = {"pubblico", "riservato", "segreto"}
@@ -27,25 +29,8 @@ FORBIDDEN_KEYS = {
     "titolarita_certificata", "validita", "conforme", "valore", "valutazione_economica",
 }
 ID_RE = re.compile(r"^IP-\d{2,}$")
-PARTIAL_DATE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
-
-
-def _iso(v):
-    if not isinstance(v, str) or not PARTIAL_DATE.match(v):
-        return False
-    try:
-        date.fromisoformat(v if len(v) == 10 else v + ("-01" if len(v) == 7 else "-01-01"))
-        return True
-    except ValueError:
-        return False
-
-
-def _full_date(v):
-    try:
-        date.fromisoformat(v)
-        return True
-    except (TypeError, ValueError):
-        return False
+_iso = ic.partial_date
+_full_date = ic.full_date
 
 
 def _text(v):
@@ -88,17 +73,17 @@ def validate(doc):
         errors.append("context.territories: elenco di testi oppure null se non indicati")
 
     outcome = doc.get("outcome")
-    if outcome not in OUTCOMES:
-        errors.append(f"outcome: uno tra {sorted(OUTCOMES)}")
-    elif outcome != "COMPLETO" and not _text(doc.get("outcome_reason")):
-        errors.append("outcome_reason: motivo richiesto per un esito non COMPLETO")
-    elif outcome == "COMPLETO" and (terr is None or ctx.get("company") is None):
-        errors.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
+    blockers = []
+    if terr is None or ctx.get("company") is None:
+        blockers.append("outcome COMPLETO incompatibile con territori o azienda non indicati")
 
     assets = doc.get("assets")
-    if not isinstance(assets, list) or not assets:
-        errors.append("assets: elenco non vuoto richiesto")
-        return errors
+    if not isinstance(assets, list):
+        errors.append("assets: elenco richiesto (vuoto solo con BLOCCATO_DA_DATI: nessun asset identificato, nessun asset fittizio)")
+        assets = []
+    if not assets:
+        blockers.append("outcome COMPLETO incompatibile con nessun asset identificato")
+    has_cited = has_result = False
 
     seen = set()
     for n, a in enumerate(assets):
@@ -119,8 +104,10 @@ def validate(doc):
             errors.append(f"{tag}.status: fuori dal vocabolario comune")
         if conf is not None and conf not in CONFIDENTIALITY:
             errors.append(f"{tag}.confidentiality: uno tra {sorted(CONFIDENTIALITY)} oppure null se non indicato")
-        elif conf is None and (status == "VERIFICATO" or outcome == "COMPLETO"):
+        elif conf is None and status == "VERIFICATO":
             errors.append(f"{tag}.confidentiality: null incompatibile con asset VERIFICATO o esito COMPLETO")
+        elif conf is None:
+            blockers.append(f"{tag}.confidentiality: null incompatibile con asset VERIFICATO o esito COMPLETO")
         if not _text(a.get("description")):
             errors.append(f"{tag}.description: descrizione non riservata richiesta")
         for f in ("inventor_author", "declared_owner", "verified_owner"):
@@ -140,8 +127,11 @@ def validate(doc):
                 errors.append(f"{tag}.evidence: data AAAA, AAAA-MM o AAAA-MM-GG oppure null se non nota")
             if not isinstance(e.get("examined"), bool):
                 errors.append(f"{tag}.evidence: examined deve essere true o false (esaminata o solo citata)")
+            has_cited = True
             if e.get("examined") is True and e.get("kind") != "dichiarazione":
                 examined.append(e)
+                if e.get("date") is not None:
+                    has_result = True
 
         # titolarità
         if a.get("verified_owner") is not None:
@@ -200,10 +190,18 @@ def validate(doc):
                         if not _text_or_null(L.get(f)):
                             errors.append(f"{tag}.licenses.{f}: testo oppure null se non noto")
 
+        gaps = a.get("gaps")
         if status != "VERIFICATO":
-            gaps = a.get("gaps")
+            blockers.append(f"{tag}: outcome COMPLETO richiede asset tutti VERIFICATO (stato {status})")
             if not isinstance(gaps, list) or not gaps or not all(_text(g) for g in gaps):
                 errors.append(f"{tag}.gaps: lacune e verifiche necessarie richieste per un asset non verificato")
+        elif isinstance(gaps, list) and gaps:
+            blockers.append(f"{tag}: outcome COMPLETO incompatibile con lacune aperte dell'asset (gaps)")
+
+    ic.check_outcome(
+        doc, errors, has_object=bool(assets), has_cited_source=has_cited, has_result=has_result, blockers=blockers,
+        no_result_msg="outcome PARZIALE richiede almeno un'evidenza documentale esaminata e datata (registro, contratto o "
+                      "documento); con sole dichiarazioni usare BLOCCATO_DA_FONTI")
     return errors
 
 

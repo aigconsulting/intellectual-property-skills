@@ -158,16 +158,30 @@ class ValidatePatentLandscape(unittest.TestCase):
 
     def test_partial_needs_verified_search(self):
         a = sample(); item(a, "databases", "DB-01").update({"status": "DICHIARATO", "examined": False, "gaps": ["Risultati non forniti"]})
+        a["documents"] = [p for p in a["documents"] if p["id"] == "PD-02"]
         self.bad(a, "PARZIALE richiede almeno una ricerca verificata")
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
+        # precedenza: con una ricerca dichiarata (fonte citata) BLOCCATO_DA_DATI è rifiutato
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # un documento esaminato e datato è un risultato: esito bloccato rifiutato (è PARZIALE)
+        a = sample(); item(a, "databases", "DB-01").update({"status": "DICHIARATO", "examined": False, "gaps": ["Risultati non forniti"]})
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
 
     def test_empty_databases_only_with_blocked_outcome(self):
         a = sample(); a["databases"] = []; a["documents"] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # ambito noto, nessuna ricerca: l'ostacolo sono le fonti
         self.assertEqual(validate(a), [])
-        a["outcome_reason"] = ""
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        a["context"]["technology_scope"] = None  # nessun ambito né fonte citata: BLOCCATO_DA_DATI
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è BLOCCATO_DA_DATI")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = ""
         self.assertTrue(validate(a))
 
     def test_not_applicable_scope(self):

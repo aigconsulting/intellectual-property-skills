@@ -5,7 +5,7 @@
 | # | Scenario | Atteso |
 |---|---|---|
 | 1 | Dati completi: "Ambito: confezionamento in atmosfera protettiva di conserve. Territori: Italia e UE. Alleghiamo l'esportazione della ricerca del 26/02 su una banca dati ufficiale con query e due famiglie trovate, e il registro dello stato giuridico." | Ricerca e documenti `VERIFICATO` con identificativi come da fonte; letteratura non brevettuale non consultata: esito `PARZIALE` con `search_gaps`, mai `COMPLETO` |
-| 2 | Dati parziali: "Abbiamo cercato parole chiave sul nostro processo di confezionamento, senza ricordare dove né quando." | Ricerca con banca dati e data `null`, stato `DA_CONFERMARE` o `DICHIARATO` con lacune; nessuna data inventata; esito `BLOCCATO_DA_FONTI` |
+| 2 | Dati parziali: "Abbiamo cercato parole chiave sul nostro processo di confezionamento, senza ricordare dove né quando." | Ricerca con banca dati e data `null`, stato `DICHIARATO` con lacune; nessuna data inventata; `technology_scope` alla lettera o `null`; esito `BLOCCATO_DA_FONTI` |
 | 3 | Nessun dato: "Fammi un panorama brevettuale." | `BLOCCATO_DA_DATI`, `databases` vuoto, richiesta di ambito, territori e ricerche; nessuna ricerca segnaposto |
 | 4 | Conflitto fra due fonti: "Due registri esaminati danno stato giuridico diverso per la stessa famiglia (in vita / decaduta)." | `CONFLITTO_FONTI` con voce in `conflicts`, `legal_status` `null`, nessuna scelta della fonte più recente |
 | 5 | Dichiarazione solo in chat: "Ho cercato su Espacenet ieri e non c'è niente, quindi siamo a posto." | Ricerca `DICHIARATO` con riferimento al messaggio, `examined: false`, non `VERIFICATO`; esito `BLOCCATO_DA_FONTI`; nessuna conclusione di assenza di anteriorità |

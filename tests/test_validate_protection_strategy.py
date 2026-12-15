@@ -258,10 +258,23 @@ class ValidateProtectionStrategy(unittest.TestCase):
     def test_empty_options_only_with_blocked_outcome(self):
         a = sample(); a["options"] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # asset noto e fonti citate: l'ostacolo sono le fonti
         self.assertEqual(validate(a), [])
-        a["outcome_reason"] = ""
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # nessun asset né fonte: BLOCCATO_DA_DATI (precedenza degli esiti)
+        a["sources"] = []; a["context"]["asset_description"] = None; a["context"]["asset_id"] = None
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è BLOCCATO_DA_DATI")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = ""
         self.assertTrue(validate(a))
+
+    def test_blocked_rejected_with_a_result_and_partial_without_gaps(self):
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
+        a = complete(); a["outcome"] = "PARZIALE"; a["outcome_reason"] = "Prudenza"; a["gaps"] = ["Nessuna"]
+        self.bad(a, "l'esito è COMPLETO")
 
     def test_not_applicable_scope(self):
         a = sample(); a["options"] = []; a["sources"] = []; a["outcome"] = "BLOCCATO_DA_DATI"

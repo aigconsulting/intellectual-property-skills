@@ -241,16 +241,28 @@ class ValidateTrademarkNavigator(unittest.TestCase):
             s.update({"status": "DICHIARATO", "examined": False, "reference": "Messaggio del 2026-03-01", "gaps": ["x"]})
         a["goods_services"][0].update({"class_ref": None, "class_source": None, "status": "DICHIARATO", "gaps": ["x"]})
         a["results"][0].update({"status": "DICHIARATO", "gaps": ["x"]})
+        for e in a["results"][0]["evidence"]:
+            e["examined"] = False
         self.bad(a, "PARZIALE richiede almeno una ricerca verificata")
         a["outcome"] = "BLOCCATO_DA_FONTI"
         self.assertEqual(validate(a), [])
+        # ricerca dichiarata e segno ignoto (scenario 02/05): BLOCCATO_DA_FONTI, non BLOCCATO_DA_DATI
+        a["context"]["sign_text"] = None
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è BLOCCATO_DA_FONTI")
+        # un risultato esaminato e datato è un risultato: esito bloccato rifiutato
+        a = sample(); a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "l'esito è PARZIALE")
 
     def test_empty_searches_only_with_blocked_outcome(self):
         a = sample()
         for k in ("searches", "goods_services", "results"):
             a[k] = []
         self.bad(a, "elenco vuoto ammesso solo con esito")
-        a["outcome"] = "BLOCCATO_DA_DATI"
+        a["outcome"] = "BLOCCATO_DA_FONTI"  # segno noto, nessuna ricerca: l'ostacolo sono le fonti
+        self.assertEqual(validate(a), [])
+        a["context"]["sign_text"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
         self.assertEqual(validate(a), [])
         a["outcome_reason"] = ""
         self.assertTrue(validate(a))

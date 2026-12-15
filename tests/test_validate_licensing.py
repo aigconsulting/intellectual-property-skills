@@ -161,20 +161,36 @@ class ValidateLicensing(unittest.TestCase):
         a = sample(); con(a, "LIC-01")["evidence"][0]["date"] = "2026-13"
         self.bad(a, "data AAAA")
 
-    def test_empty_contracts_only_with_blocked_outcome_and_reason(self):
-        for outcome in ("BLOCCATO_DA_DATI", "BLOCCATO_DA_FONTI"):
-            a = sample(); a["contracts"] = []; a.pop("verification_points")
-            a["outcome"] = outcome; a["outcome_reason"] = "Nessun contratto identificabile"
-            self.assertEqual(validate(a), [])
+    def test_empty_contracts_only_with_blocked_by_data(self):
+        # precedenza degli esiti: nessun contratto identificabile = BLOCCATO_DA_DATI (ammesso)
+        a = sample(); a["contracts"] = []; a.pop("verification_points")
+        a["outcome"] = "BLOCCATO_DA_DATI"; a["outcome_reason"] = "Nessun contratto identificabile"
+        self.assertEqual(validate(a), [])
+        # rifiutato: BLOCCATO_DA_FONTI senza nessun contratto identificato né fonte citata
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "senza nessuno dei due l'esito è BLOCCATO_DA_DATI")
         a = sample(); a["contracts"] = []; a["outcome"] = "BLOCCATO_DA_DATI"; a.pop("outcome_reason")
-        self.bad(a, "elenco vuoto ammesso solo")
+        self.bad(a, "outcome_reason: motivo richiesto")
         a = sample(); a["contracts"] = []; a["outcome"] = "PARZIALE"
-        self.bad(a, "elenco vuoto ammesso solo")
+        self.bad(a, "PARZIALE richiede almeno un contratto")
         a = sample(); a["contracts"] = []; a["outcome"] = "COMPLETO"; a.pop("outcome_reason")
-        self.bad(a, "elenco vuoto ammesso solo")
         self.bad(a, "nessun contratto")
         a = sample(); a["contracts"] = None; a["outcome"] = "BLOCCATO_DA_DATI"
         self.bad(a, "contracts: elenco richiesto")
+
+    def test_outcome_precedence(self):
+        # contratto identificato ma solo dichiarato: BLOCCATO_DA_FONTI ammesso, BLOCCATO_DA_DATI rifiutato
+        a = sample(); a["contracts"] = [c for c in a["contracts"] if c["id"] == "LIC-02"]; a.pop("verification_points")
+        a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.assertEqual(validate(a), [])
+        a["outcome"] = "BLOCCATO_DA_DATI"
+        self.bad(a, "se l'unico ostacolo sono le fonti l'esito è BLOCCATO_DA_FONTI")
+        # contratto esaminato: un esito bloccato è rifiutato (è PARZIALE)
+        a = sample(); a["outcome"] = "BLOCCATO_DA_FONTI"
+        self.bad(a, "l'esito è PARZIALE")
+        # PARZIALE senza lacune che impediscano COMPLETO: rifiutato
+        a = sample(); a["contracts"] = [c for c in a["contracts"] if c["id"] == "LIC-01"]; a.pop("verification_points")
+        self.bad(a, "l'esito è COMPLETO")
 
     def test_partial_requires_an_examined_contract_or_extract(self):
         a = sample()
