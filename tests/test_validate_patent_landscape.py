@@ -352,6 +352,13 @@ class ValidatePatentLandscape(unittest.TestCase):
         self.bad(a, "qualifica di assenza fra parentesi")
         a = sample(); item(a, "databases", "DB-01")["name"] = "Banca dati A (nome non noto)"
         self.bad(a, "qualifica di assenza fra parentesi")
+    def test_relative_date_not_computed(self):
+        # scenario 05: «ieri» alla lettera nel riferimento, search_date null (ammesso)
+        a = sample(); d = item(a, "databases", "DB-02")
+        d.update({"status": "DICHIARATO", "name": "Espacenet", "reference": "Messaggio dell'utente del 2026-12-15: «ho cercato su Espacenet ieri»"})
+        self.assertEqual(validate(a), [])
+        d["search_date"] = "2026-02-28"  # data calcolata da «ieri»: rifiutata
+        self.bad(a, "data relativa nel riferimento")
 
 if __name__ == "__main__":
     unittest.main()

@@ -113,6 +113,7 @@ def validate(doc):
         errors.append("context.disclosure_ref: lo stato di divulgazione dichiarato richiede il riferimento (messaggio e data o documento)")
     if ds is None and (dd is not None or ctx.get("disclosure_ref") is not None):
         errors.append("context.disclosure_status: data o riferimento di divulgazione presenti senza stato")
+    ic.check_relative_date(dd, ctx.get("disclosure_ref"), "context", "disclosure_date", errors)
     if ds == "nessuna" and dd is not None:
         errors.append("context.disclosure_date: incompatibile con disclosure_status nessuna")
     scope_status = ctx.get("scope_status")

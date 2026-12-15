@@ -140,3 +140,18 @@ def check_identity_placeholders(node, path, errors):
     elif isinstance(node, list):
         for i, v in enumerate(node):
             check_identity_placeholders(v, f"{path}[{i}]", errors)
+
+
+# Date relative o incomplete («ieri», «la settimana scorsa», «maggio»): vanno alla lettera nel riferimento e il campo
+# data resta null; nessuna data calcolata.
+RELATIVE_DATE = re.compile(
+    r"\b(ieri|oggi|stamattina|stamani|avantieri|l'altro\s+ieri|(?:la\s+)?settimana\s+scorsa|(?:il\s+)?mese\s+scorso|"
+    r"(?:l')?anno\s+scorso|\d+\s+(?:giorni|settimane|mesi)\s+fa|qualche\s+(?:giorno|settimana|mese)\s+fa)\b",
+    re.IGNORECASE)
+
+
+def check_relative_date(date_value, ref_text, tag, field, errors):
+    """Un riferimento che riporta una data relativa non può accompagnare una data calcolata."""
+    if date_value is not None and isinstance(ref_text, str) and RELATIVE_DATE.search(ref_text):
+        errors.append(f"{tag}.{field}: data relativa nel riferimento («{RELATIVE_DATE.search(ref_text).group(0)}»): "
+                      "riportarla alla lettera e lasciare la data null (nessuna data calcolata)")

@@ -145,6 +145,8 @@ def validate(doc):
             errors.append(f"{tag}.search_date: data ISO completa oppure null se non nota")
         elif sd is not None and _full_date(as_of) and sd > as_of:
             errors.append(f"{tag}.search_date: successiva a context.as_of")
+        if status != "VERIFICATO":
+            ic.check_relative_date(sd, d.get("reference"), tag, "search_date", errors)
         if not isinstance(d.get("examined"), bool):
             errors.append(f"{tag}.examined: true o false (risultati della ricerca esaminati o solo citati)")
         if status == "VERIFICATO":

@@ -175,6 +175,14 @@ class ValidateInventory(unittest.TestCase):
             self.bad(a, "IP-02.inventor_author")
         a = sample(); asset(a, "IP-02")["description"] = "Marchio (segno non fornito)"
         self.bad(a, "description: qualifica di assenza")
+    def test_expressed_qualification_is_a_declaration(self):
+        # scenario 04: «ricetta segreta» = livello segreto dichiarato dall'utente, contenuto mai nella scheda (ammesso)
+        a = sample(); i = asset(a, "IP-04")
+        i["evidence"] = [{"ref": "Messaggio dell'utente del 2026-03-01: «la ricetta segreta del sugo»", "kind": "dichiarazione",
+                          "date": "2026-03-01", "examined": False}]
+        self.assertEqual(i["confidentiality"], "segreto"); self.assertEqual(validate(a), [])
+        i["confidentiality"] = "segretissimo"
+        self.bad(a, "confidentiality")
 
 if __name__ == "__main__":
     unittest.main()

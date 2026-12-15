@@ -16,6 +16,11 @@ Regola unica per tutte le skill del repo, richiamata dalle SKILL.md:
 - Un campo che nomina o descrive l'oggetto (azienda, descrizione, ambito, segno, nome, titolare, inventore, parti) descritto solo come mancante («Processo (descrizione non fornita)», «Impresa dell'utente (denominazione non fornita)») resta `null`: la mancanza va fra le lacune. I validatori rifiutano sia il segnaposto come valore intero sia la qualifica di assenza fra parentesi in quei campi (`scripts/ip_common.py`).
 - Se la SKILL dice `null`, il validatore non esige un testo: accetta `null` e, se il dato è essenziale, l'esito non è `COMPLETO`.
 
+## Qualifiche espresse, date relative, terzi e cifre in lettere
+- Una qualifica **espressa** dall'utente («ricetta segreta», «è segreto», «mai divulgato», «lo conoscono solo tre persone») vale come dichiarazione del livello di riservatezza o dello stato di divulgazione, con riferimento al messaggio: non è una deduzione. Resta vietato dedurre da indizi (il tipo di asset, il settore, l'assenza di notizie).
+- Una data **relativa o incompleta** («ieri», «la settimana scorsa», «maggio» senza anno) va alla lettera nel riferimento e il campo data resta `null`, con la lacuna: nessuna data calcolata. I validatori rifiutano una data accanto a un riferimento con una data relativa (`ip_common.check_relative_date`).
+- Le **dichiarazioni di terzi** riportate dall'utente («l'avvocato dice che…», «il fornitore sostiene…») e le **cifre in lettere** o i verbi di quantità («dimezziamo», «circa il doppio») non diventano cifre, soglie, requisiti né fatti: restano testo `DICHIARATO` o `IPOTESI` con il riferimento.
+
 ## Esiti
 Regola unica del repo, riportata identica nel passo «Validare» di ogni SKILL.md; ogni skill dice che cosa sono per lei oggetto, fonte e risultato e quali lacune impediscono `COMPLETO`. Implementazione: `scripts/ip_common.py` (`check_outcome`), importato dai cinque validatori. Ordine di precedenza:
 1. `BLOCCATO_DA_DATI`: nessun risultato si può produrre perché mancano dati che l'utente può dare: l'oggetto della scheda (asset, contratto, ambito, segno, asset da proteggere) non è identificato e non è citata né dichiarata alcuna fonte da esaminare. Vale anche per una richiesta `NON_APPLICABILE` e per una richiesta rifiutata senza altri dati.

@@ -381,6 +381,16 @@ class ValidateProtectionStrategy(unittest.TestCase):
             self.bad(a, "qualifica di assenza fra parentesi")
         a = sample(); a["context"]["asset_description"] = "Processo di confezionamento (dato sintetico)"
         self.assertEqual(validate(a), [])
+    def test_disclosure_qualification_and_incomplete_date(self):
+        # scenario 05: «il processo è segreto» vale come dichiarazione dello stato di divulgazione (ammesso)
+        a = sample(); a["context"].update({"disclosure_status": "nessuna", "disclosure_date": None,
+                                           "disclosure_ref": "Messaggio dell'utente del 2026-03-01: «il processo è segreto»"})
+        self.assertEqual(validate(a), [])
+        # «la dimostrazione era il mese scorso»: data relativa, disclosure_date resta null
+        a["context"].update({"disclosure_status": "avvenuta", "disclosure_ref": "Messaggio: «la dimostrazione era il mese scorso»"})
+        self.assertEqual(validate(a), [])
+        a["context"]["disclosure_date"] = "2026-02"
+        self.bad(a, "data relativa nel riferimento")
 
 if __name__ == "__main__":
     unittest.main()

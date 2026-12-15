@@ -393,6 +393,12 @@ class ValidateTrademarkNavigator(unittest.TestCase):
     def test_absence_qualifier_in_parentheses_rejected(self):
         a = sample(); item(a, "results", "TM-01")["owner"] = "Titolare (non indicato nell'esportazione)"
         self.bad(a, "qualifica di assenza fra parentesi")
+    def test_relative_date_not_computed(self):
+        a = sample(); d = item(a, "searches", "RS-03")
+        d.update({"status": "DICHIARATO", "reference": "Messaggio dell'utente: «ho cercato il nome ieri sul registro ufficiale»"})
+        self.assertEqual(validate(a), [])
+        d["search_date"] = "2026-02-28"
+        self.bad(a, "data relativa nel riferimento")
 
 if __name__ == "__main__":
     unittest.main()
