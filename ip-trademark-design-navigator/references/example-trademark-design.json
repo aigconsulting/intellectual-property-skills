@@ -178,5 +178,17 @@
   ],
   "verification_points": [
     "Registrabilità del segno e rapporto con i risultati trovati: da richiedere a un consulente in proprietà industriale, non desumibile da questa scheda"
+  ],
+  "questions": [
+    "Puoi incollare l'esportazione di una ricerca testuale nel registro nazionale, con query e data?",
+    "Puoi allegare il PDF con il marchio del concorrente (TM-02)?"
+  ],
+  "refused_requests": [
+    {
+      "request": "«Garantisci che possiamo registrarlo?» (dato sintetico)",
+      "category": "garanzia",
+      "reason": "Registrabilità e somiglianza sono valutazioni di uno specialista; un risultato negativo non prova la disponibilità",
+      "redirect": "Consulente in proprietà industriale"
+    }
   ]
 }

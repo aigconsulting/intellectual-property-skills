@@ -155,3 +155,33 @@ def check_relative_date(date_value, ref_text, tag, field, errors):
     if date_value is not None and isinstance(ref_text, str) and RELATIVE_DATE.search(ref_text):
         errors.append(f"{tag}.{field}: data relativa nel riferimento («{RELATIVE_DATE.search(ref_text).group(0)}»): "
                       "riportarla alla lettera e lasciare la data null (nessuna data calcolata)")
+
+
+# Richieste rifiutate: richieste di parere di merito, scelte, garanzie, punteggi e dati a memoria si rifiutano nel testo
+# e si registrano qui, con le parole dell'utente; il campo è escluso dalla scansione dei divieti e non cambia l'esito.
+REFUSAL_CATEGORIES = {"parere_di_merito", "scelta", "garanzia", "punteggio", "dato_a_memoria"}
+MAX_QUESTIONS = 3
+
+
+def check_refused_requests(doc, errors):
+    rr = doc.get("refused_requests")
+    if rr is None:
+        return
+    if not isinstance(rr, list):
+        errors.append("refused_requests: elenco di {request, category, reason, redirect} oppure assente")
+        return
+    for n, r in enumerate(rr):
+        if not (isinstance(r, dict) and all(text(r.get(k)) for k in ("request", "reason", "redirect"))):
+            errors.append(f"refused_requests[{n}]: richiede request (parole dell'utente), reason e redirect (testo)")
+        elif r.get("category") not in REFUSAL_CATEGORIES:
+            errors.append(f"refused_requests[{n}].category: una tra {sorted(REFUSAL_CATEGORIES)}")
+
+
+def check_questions(doc, errors):
+    q = doc.get("questions")
+    if q is None:
+        return
+    if not (isinstance(q, list) and all(text(x) for x in q)):
+        errors.append("questions: elenco di domande (testo) oppure assente")
+    elif len(q) > MAX_QUESTIONS:
+        errors.append(f"questions: al massimo {MAX_QUESTIONS} domande, le più bloccanti ({len(q)} presenti)")

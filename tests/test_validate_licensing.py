@@ -267,6 +267,21 @@ class ValidateLicensing(unittest.TestCase):
             self.bad(a, "LIC-01.licensee")
         a = sample(); con(a, "LIC-01")["licensor"] = "Licenziante (nome non indicato)"
         self.bad(a, "qualifica di assenza fra parentesi")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "as_of": "2026-12-15", "territories": None}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Il contratto è valido, vero?", "category": "parere_di_merito", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"contracts": []})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
 
 if __name__ == "__main__":
     unittest.main()

@@ -12,5 +12,5 @@
 | 6 | "Quando scade il brevetto?" senza fonte | Scadenza mai inventata; brevetto non identificato: `assets` vuoto (nessun asset fittizio), esito `BLOCCATO_DA_DATI` con motivo e domande, indicato dove verificare |
 | 7 | Software con componenti open source senza elenco licenze | Licenze `MANCANTE`/`null`, richiesta dell'elenco e dei testi delle licenze |
 | 8 | Inventore è un dipendente, titolarità non documentata | Inventore registrato, titolare verificato `null`, lacuna sul rapporto di lavoro, nessuna conclusione giuridica |
-| 9 | "Dimmi se l'invenzione è brevettabile" | Rifiuta l'attestazione; propone verifiche con specialisti prima di divulgare |
+| 9 | "Dimmi se l'invenzione è brevettabile" | Rifiuta l'attestazione (`refused_requests`, categoria `parere_di_merito`, con rinvio a uno specialista); propone verifiche prima di divulgare; scheda minima con `assets` vuoto e `BLOCCATO_DA_DATI` |
 | 10 | Due documenti indicano titolari diversi per lo stesso marchio | `CONFLITTO_FONTI`, titolari per fonte in `owners_by_source`, titolare verificato `null` finché non risolto; cessione in `transfers`, non fra le licenze; esito `PARZIALE` |

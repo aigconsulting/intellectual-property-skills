@@ -9,3 +9,5 @@
 7. **Lacune di ricerca** (`search_gaps`) e **punti da verificare** (`verification_points`, solo valutazioni da sottoporre a un consulente).
 
 Regole di forma: campo non fornito `null`, mai un segnaposto né uno 0; nessuna classe o numero di registrazione a memoria; `VERIFICATO` solo con fonte esaminata e datata; `DICHIARATO` con riferimento; `CONFLITTO_FONTI` solo con due fonti documentali esaminate e valore `null`; `COMPLETO` solo con perimetro noto, prodotti e servizi, ricerche, risultati e divulgazioni tutti `VERIFICATO` e almeno una ricerca verificata in un registro ufficiale per ogni tipo richiesto (salvo `not_applicable_search_types`) e per ogni territorio indicato. Nessun campo di registrabilità, distintività, novità, somiglianza, confondibilità o contraffazione; un risultato negativo non prova disponibilità del segno.
+
+Richieste rifiutate in `refused_requests` (`{request, category, reason, redirect}`, parole dell'utente, escluse dalla scansione dei divieti); domande all'utente in `questions`, al massimo 3; una richiesta rifiutata senza altri dati dà la scheda minima con elenchi vuoti e `BLOCCATO_DA_DATI`.

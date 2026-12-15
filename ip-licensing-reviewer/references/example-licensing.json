@@ -178,5 +178,17 @@
         "Parti nominate solo per ruolo nell'estratto"
       ]
     }
+  ],
+  "questions": [
+    "Puoi incollare il testo integrale della licenza di know-how (LIC-04), con parti e firme?",
+    "Quale versione della licenza software (LIC-03) è stata sottoscritta?"
+  ],
+  "refused_requests": [
+    {
+      "request": "«La royalty della licenza di marchio è congrua?» (dato sintetico)",
+      "category": "parere_di_merito",
+      "reason": "La skill riporta la clausola come testo e non giudica la congruità economica",
+      "redirect": "Consulente legale o in valutazione di proprietà intellettuale"
+    }
   ]
 }

@@ -164,5 +164,16 @@
   ],
   "verification_points": [
     "Esito di brevettabilità, novità e libertà di operare: da richiedere a un consulente in proprietà industriale, non desumibile da questa scheda"
+  ],
+  "questions": [
+    "Puoi fornire l'esportazione di una ricerca in letteratura non brevettuale, con query e data?"
+  ],
+  "refused_requests": [
+    {
+      "request": "«Possiamo brevettarlo?» (dato sintetico)",
+      "category": "parere_di_merito",
+      "reason": "Brevettabilità e novità sono valutazioni di uno specialista, non desumibili dalla scheda",
+      "redirect": "Consulente in proprietà industriale"
+    }
   ]
 }

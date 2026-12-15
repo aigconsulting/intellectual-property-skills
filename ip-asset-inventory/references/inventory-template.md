@@ -6,3 +6,5 @@
 4. **Decisioni pendenti**: verifiche da fare con specialisti, documenti da procurare.
 
 Regole di forma: `assets` vuoto solo con `BLOCCATO_DA_DATI` (nessun asset identificato, mai un asset fittizio); campo non fornito `null`, mai un segnaposto né uno 0; nessun numero di registrazione senza fonte esaminata; nessun campo di brevettabilità, novità, libertà di attuazione o titolarità certificata; segreti e know-how non hanno numero di registrazione.
+
+Richieste rifiutate in `refused_requests` (`{request, category, reason, redirect}`, parole dell'utente, escluse dalla scansione dei divieti); domande all'utente in `questions`, al massimo 3; una richiesta rifiutata senza altri dati dà la scheda minima con elenchi vuoti e `BLOCCATO_DA_DATI`.

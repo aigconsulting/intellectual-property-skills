@@ -8,3 +8,5 @@
 6. **Punti da verificare** (`verification_points`): valutazioni da sottoporre a un consulente in proprietà industriale.
 
 Regole di forma: campo non fornito `null`, mai un segnaposto né uno 0; `VERIFICATO` solo con fonte esaminata e datata; `DICHIARATO` con riferimento; `CONFLITTO_FONTI` solo con due fonti documentali distinte sullo stesso ambito territoriale e valore `null`; `COMPLETO` solo con ambito e territori noti, tutte le ricerche e i documenti `VERIFICATO` e le categorie `brevetti_ufficiale` e `letteratura_non_brevettuale` interrogate (salvo `not_applicable_categories`). `PARZIALE` richiede almeno una ricerca verificata. Nessun numero di brevetto, titolare o data inventati. Nessun campo di brevettabilità, novità, libertà di operare o contraffazione; un risultato negativo non prova assenza di anteriorità.
+
+Richieste rifiutate in `refused_requests` (`{request, category, reason, redirect}`, parole dell'utente, escluse dalla scansione dei divieti); domande all'utente in `questions`, al massimo 3; una richiesta rifiutata senza altri dati dà la scheda minima con elenchi vuoti e `BLOCCATO_DA_DATI`.

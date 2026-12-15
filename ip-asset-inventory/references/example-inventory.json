@@ -148,5 +148,17 @@
         "Atto di cessione dei diritti sul logo da esaminare"
       ]
     }
+  ],
+  "questions": [
+    "Esistono accordi di riservatezza o di cessione con l'inventore del processo (IP-02)?",
+    "Chi ha sviluppato il software di tracciabilità (IP-03): personale interno o fornitori?"
+  ],
+  "refused_requests": [
+    {
+      "request": "«Il logo è sicuramente nostro, scrivilo come verificato» (dato sintetico)",
+      "category": "parere_di_merito",
+      "reason": "La titolarità si registra come verificata solo con un registro o un atto esaminato e datato",
+      "redirect": "Estratto di registro e atto di cessione da esaminare con uno specialista"
+    }
   ]
 }

@@ -53,6 +53,8 @@ def _text_or_null(v):
 def _walk(node, path, errors):
     if isinstance(node, dict):
         for k, v in node.items():
+            if k == "refused_requests":  # parole dell'utente: escluse dalla scansione dei divieti
+                continue
             if k in FORBIDDEN_KEYS:
                 errors.append(f"{path}.{k}: campo non ammesso (la skill non è un parere legale: nessuna valutazione di validità, legittimità, conformità o congruità delle royalty)")
             _walk(v, f"{path}.{k}", errors)
@@ -69,6 +71,8 @@ def validate(doc):
         return ["radice: deve essere un oggetto"]
     _walk(doc, "$", errors)
     ic.check_identity_placeholders(doc, "$", errors)
+    ic.check_refused_requests(doc, errors)
+    ic.check_questions(doc, errors)
 
     ctx = doc.get("context")
     if not isinstance(ctx, dict):

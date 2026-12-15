@@ -399,6 +399,21 @@ class ValidateTrademarkNavigator(unittest.TestCase):
         self.assertEqual(validate(a), [])
         d["search_date"] = "2026-02-28"
         self.bad(a, "data relativa nel riferimento")
+    def test_minimal_sheet_for_refused_request(self):
+        # richiesta rifiutata senza altri dati: scheda minima valida, nessun oggetto fittizio
+        m = {"context": {"company": None, "asset_id": None, "kind": None, "sign_text": None, "representation": None, "design_features": None, "territories": None, "disclosure_status": None, "disclosure_ref": None, "as_of": "2026-12-15"}, "outcome": "BLOCCATO_DA_DATI",
+             "outcome_reason": "Richiesta rifiutata e nessun dato per la scheda",
+             "refused_requests": [{"request": "Garantisci che possiamo registrarlo", "category": "garanzia", "reason": "Valutazione di merito riservata a uno specialista", "redirect": "Consulente in proprietà industriale"}],
+             "questions": ["Quale oggetto vuoi analizzare?"]}
+        m.update({"searches": [], "goods_services": [], "disclosures": [], "results": [], "search_gaps": ["Segno, territori e ricerche non indicati"]})
+        self.assertEqual(validate(m), [])
+        # rifiutati: categoria fuori elenco, redirect mancante, più di tre domande
+        b = copy.deepcopy(m); b["refused_requests"][0]["category"] = "opinione"
+        self.bad(b, "refused_requests[0].category")
+        b = copy.deepcopy(m); b["refused_requests"][0]["redirect"] = ""
+        self.bad(b, "refused_requests[0]")
+        b = copy.deepcopy(m); b["questions"] = ["Quale?", "Dove?", "Quando?", "Chi?"]
+        self.bad(b, "al massimo 3 domande")
 
 if __name__ == "__main__":
     unittest.main()
